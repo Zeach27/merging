@@ -1,0 +1,992 @@
+import React, { useState, useEffect, useMemo, useCallback } from "react"
+import Layout from "../components/Layout"
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
+import { 
+  faSearch, 
+  faUserInjured, 
+  faCalendarAlt,
+  faFilter,
+  faTimes,
+  faEye,
+  faStethoscope,
+  faPills,
+  faSyringe,
+  faVial,
+  faUsers,
+  faFileMedical,
+  faPlus,
+  faSync
+} from "@fortawesome/free-solid-svg-icons"
+import PatientRecordProfile from "../features/medical-history/PatientRecordProfile"
+import axios from "axios"
+
+const API_URL = "http://localhost:5000/api/residents"
+const MEDICAL_RECORDS_API = "http://localhost:5000/api/medical-records"
+
+const mockMedicalRecords = [
+  {
+    patientId: "PT-000001",
+    patientName: "Maria Santos",
+    age: 45,
+    sex: "Female",
+    bloodType: "O+",
+    address: "Purok 3, Barangay Central",
+    contact: "09123456789",
+    category: "OPD",
+    knownConditions: "Hypertension",
+    allergies: "Penicillin",
+    lastVisit: "2024-03-15",
+    consultations: [
+      {
+        id: "CON-001",
+        date: "2024-03-15",
+        chiefComplaint: "Headache and dizziness",
+        diagnosis: "Tension headache, mild hypertension",
+        treatment: "Paracetamol 500mg, Ibuprofen 400mg",
+        notes: "Monitor BP daily. Return if symptoms persist.",
+        bloodPressure: "140/90",
+        temperature: "36.5°C",
+        weight: "65kg"
+      },
+      {
+        id: "CON-002",
+        date: "2024-02-10",
+        chiefComplaint: "Follow-up checkup",
+        diagnosis: "Hypertension controlled",
+        treatment: "Continue medication",
+        notes: "BP stable, continue current regimen",
+        bloodPressure: "130/85",
+        temperature: "36.8°C"
+      }
+    ],
+    prescriptions: [
+      { id: "PRE-001", medicine: "Amlodipine 5mg", dosage: "1 tablet", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-15" },
+      { id: "PRE-002", medicine: "Paracetamol 500mg", dosage: "2 tablets", frequency: "Every 6 hours", duration: "5 days", datePrescribed: "2024-03-15" }
+    ],
+    labResults: [
+      { id: "LAB-001", testName: "Complete Blood Count", result: "Normal", normalRange: "4.5-11.0", dateOfTest: "2024-03-15", remarks: "Normal" },
+      { id: "LAB-002", testName: "Blood Glucose", result: "95 mg/dL", normalRange: "70-100", dateOfTest: "2024-03-15", remarks: "Normal" }
+    ],
+    immunizations: [
+      { id: "IMM-001", vaccineName: "Influenza Vaccine", dateGiven: "2023-11-01", nextDueDate: "2024-11-01" },
+      { id: "IMM-002", vaccineName: "Tetanus Toxoid", dateGiven: "2022-05-15", nextDueDate: "2027-05-15" }
+    ],
+    referrals: []
+  },
+  {
+    patientId: "PT-000002",
+    patientName: "Juan Cruz",
+    age: 12,
+    sex: "Male",
+    bloodType: "B+",
+    address: "Purok 1, Barangay Central",
+    contact: "09123456790",
+    category: "Pediatric",
+    knownConditions: "Asthma",
+    allergies: "Dust",
+    lastVisit: "2024-03-12",
+    consultations: [
+      {
+        id: "CON-003",
+        date: "2024-03-12",
+        chiefComplaint: "Cough and colds for 3 days",
+        diagnosis: "Upper Respiratory Infection",
+        treatment: "Amoxicillin 250mg, Paracetamol",
+        notes: "Rest, plenty of fluids. Avoid dusty environment.",
+        bloodPressure: "100/60",
+        temperature: "37.8°C",
+        weight: "35kg"
+      }
+    ],
+    prescriptions: [
+      { id: "PRE-003", medicine: "Amoxicillin 250mg", dosage: "5ml", frequency: "3x daily", duration: "7 days", datePrescribed: "2024-03-12" }
+    ],
+    labResults: [],
+    immunizations: [
+      { id: "IMM-003", vaccineName: "MMR", dateGiven: "2023-04-10", nextDueDate: null }
+    ],
+    referrals: []
+  },
+  {
+    patientId: "PT-000003",
+    patientName: "Rosa Hernandez",
+    age: 28,
+    sex: "Female",
+    bloodType: "A+",
+    address: "Purok 5, Barangay Central",
+    contact: "09123456791",
+    category: "Prenatal",
+    knownConditions: "First Pregnancy",
+    allergies: "None",
+    lastVisit: "2024-03-10",
+    consultations: [
+      {
+        id: "CON-004",
+        date: "2024-03-10",
+        chiefComplaint: "Prenatal checkup - 6 months pregnant",
+        diagnosis: "Normal pregnancy, healthy mother and baby",
+        treatment: "Prenatal vitamins, Iron supplement",
+        notes: "Continue prenatal care. Next visit in 4 weeks.",
+        bloodPressure: "110/70",
+        temperature: "36.5°C",
+        weight: "58kg"
+      }
+    ],
+    prescriptions: [
+      { id: "PRE-004", medicine: "Prenatal Vitamins", dosage: "1 capsule", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-10" },
+      { id: "PRE-005", medicine: "Ferrous Sulfate", dosage: "1 tablet", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-10" }
+    ],
+    labResults: [
+      { id: "LAB-003", testName: "Hemoglobin", result: "11.5 g/dL", normalRange: "12-16", dateOfTest: "2024-03-10", remarks: "Normal" }
+    ],
+    immunizations: [
+      { id: "IMM-004", vaccineName: "Tetanus Toxoid", dateGiven: "2024-02-01", nextDueDate: "2024-08-01" }
+    ],
+    referrals: []
+  },
+  {
+    patientId: "PT-000004",
+    patientName: "Pedro Reyes",
+    age: 72,
+    sex: "Male",
+    bloodType: "AB+",
+    address: "Purok 2, Barangay Central",
+    contact: "09123456792",
+    category: "Senior",
+    knownConditions: "Diabetes Type 2, Arthritis",
+    allergies: "Sulfa drugs",
+    lastVisit: "2024-03-08",
+    consultations: [
+      {
+        id: "CON-005",
+        date: "2024-03-08",
+        chiefComplaint: "Regular checkup for diabetes",
+        diagnosis: "Diabetes controlled, arthritis stable",
+        treatment: "Metformin 500mg, joint supplement",
+        notes: "Continue medication. Monitor blood sugar levels.",
+        bloodPressure: "135/80",
+        temperature: "36.4°C",
+        weight: "70kg"
+      }
+    ],
+    prescriptions: [
+      { id: "PRE-006", medicine: "Metformin 500mg", dosage: "1 tablet", frequency: "Twice daily", duration: "90 days", datePrescribed: "2024-03-08" }
+    ],
+    labResults: [
+      { id: "LAB-004", testName: "HbA1c", result: "6.5%", normalRange: "<5.7", dateOfTest: "2024-03-08", remarks: "Borderline" },
+      { id: "LAB-005", testName: "Fasting Blood Sugar", result: "118 mg/dL", normalRange: "70-100", dateOfTest: "2024-03-08", remarks: "Abnormal" }
+    ],
+    immunizations: [
+      { id: "IMM-005", vaccineName: "Pneumococcal Vaccine", dateGiven: "2023-06-15", nextDueDate: null },
+      { id: "IMM-006", vaccineName: "Influenza Vaccine", dateGiven: "2023-11-01", nextDueDate: "2024-11-01" }
+    ],
+    referrals: [
+      { id: "REF-001", referredTo: "Diabetologist", reason: "Diabetes management", date: "2024-03-08", status: "Pending" }
+    ]
+  }
+]
+
+export default function MedicalHistoryPage() {
+  const [records, setRecords] = useState([])
+  const [selectedPatientId, setSelectedPatientId] = useState(null)
+  const [showConsultationForm, setShowConsultationForm] = useState(false)
+  const [prefillData, setPrefillData] = useState(null)
+  const [showPatientSelector, setShowPatientSelector] = useState(false)
+  const [censusResidents, setCensusResidents] = useState([])
+  const [loadingResidents, setLoadingResidents] = useState(false)
+  const [residentSearch, setResidentSearch] = useState("")
+  const [loading, setLoading] = useState(true)
+  
+  const [searchQuery, setSearchQuery] = useState("")
+  const [categoryFilter, setCategoryFilter] = useState("All")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState("")
+
+  const fetchMedicalRecords = useCallback(async () => {
+    setLoading(true)
+    try {
+      const response = await axios.get(MEDICAL_RECORDS_API)
+      if (response.data && Array.isArray(response.data)) {
+        setRecords(response.data)
+      }
+    } catch (error) {
+      console.log("Using mock data - API not available")
+      setRecords(mockMedicalRecords)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchMedicalRecords()
+  }, [fetchMedicalRecords])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  const filteredRecords = useMemo(() => {
+    return records.filter(r => {
+      const matchSearch =
+        r.patientName?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+        r.patientId?.toLowerCase().includes(debouncedSearch.toLowerCase())
+      const matchCategory = categoryFilter === "All" || r.category === categoryFilter
+      const matchFrom = !dateFrom || (r.lastVisit && r.lastVisit >= dateFrom)
+      const matchTo = !dateTo || (r.lastVisit && r.lastVisit <= dateTo)
+      return matchSearch && matchCategory && matchFrom && matchTo
+    })
+  }, [records, debouncedSearch, categoryFilter, dateFrom, dateTo])
+
+  const stats = useMemo(() => {
+    const totalPatients = records.length
+    const totalConsultations = records.reduce((sum, r) => sum + (r.consultations?.length || 0), 0)
+    const totalPrescriptions = records.reduce((sum, r) => sum + (r.prescriptions?.length || 0), 0)
+    const totalImmunizations = records.reduce((sum, r) => sum + (r.immunizations?.length || 0), 0)
+    return { totalPatients, totalConsultations, totalPrescriptions, totalImmunizations }
+  }, [records])
+
+  const getPatientRecord = useCallback((patientId) => {
+    return records.find(r => r.patientId === patientId || r._id === patientId)
+  }, [records])
+
+  const addPatient = useCallback((patient) => {
+    const newPatient = {
+      ...patient,
+      patientId: patient.patientId || `PT-${String(Date.now()).slice(-6)}`,
+      consultations: patient.consultations || [],
+      prescriptions: patient.prescriptions || [],
+      labResults: patient.labResults || [],
+      immunizations: patient.immunizations || [],
+      referrals: patient.referrals || [],
+      lastVisit: patient.lastVisit || new Date().toISOString().split('T')[0]
+    }
+    setRecords(prev => [newPatient, ...prev])
+    return newPatient.patientId
+  }, [])
+
+  const updatePatientRecord = useCallback((patientId, updates) => {
+    setRecords(prev => prev.map(r => 
+      r.patientId === patientId ? { ...r, ...updates } : r
+    ))
+  }, [])
+
+  const addConsultationToRecord = useCallback((patientId, consultation) => {
+    setRecords(prev => prev.map(r =>
+      r.patientId === patientId
+        ? {
+            ...r,
+            lastVisit: consultation.date,
+            consultations: [
+              { ...consultation, id: `CON-${Date.now()}` },
+              ...(r.consultations || [])
+            ]
+          }
+        : r
+    ))
+  }, [])
+
+  const addPrescriptionToRecord = useCallback((patientId, prescription) => {
+    setRecords(prev => prev.map(r =>
+      r.patientId === patientId
+        ? {
+            ...r,
+            prescriptions: [
+              { ...prescription, id: `PRE-${Date.now()}` },
+              ...(r.prescriptions || [])
+            ]
+          }
+        : r
+    ))
+  }, [])
+
+  const addLabResultToRecord = useCallback((patientId, result) => {
+    setRecords(prev => prev.map(r =>
+      r.patientId === patientId
+        ? {
+            ...r,
+            labResults: [
+              { ...result, id: `LAB-${Date.now()}` },
+              ...(r.labResults || [])
+            ]
+          }
+        : r
+    ))
+  }, [])
+
+  const addImmunizationToRecord = useCallback((patientId, immunization) => {
+    setRecords(prev => prev.map(r =>
+      r.patientId === patientId
+        ? {
+            ...r,
+            immunizations: [
+              { ...immunization, id: `IMM-${Date.now()}` },
+              ...(r.immunizations || [])
+            ]
+          }
+        : r
+    ))
+  }, [])
+
+  const deletePrescriptionFromRecord = useCallback((patientId, id) => {
+    setRecords(prev => prev.map(r =>
+      r.patientId === patientId
+        ? { ...r, prescriptions: (r.prescriptions || []).filter(p => p.id !== id) }
+        : r
+    ))
+  }, [])
+
+  const deleteLabResultFromRecord = useCallback((patientId, id) => {
+    setRecords(prev => prev.map(r =>
+      r.patientId === patientId
+        ? { ...r, labResults: (r.labResults || []).filter(l => l.id !== id) }
+        : r
+    ))
+  }, [])
+
+  const deleteImmunizationFromRecord = useCallback((patientId, id) => {
+    setRecords(prev => prev.map(r =>
+      r.patientId === patientId
+        ? { ...r, immunizations: (r.immunizations || []).filter(i => i.id !== id) }
+        : r
+    ))
+  }, [])
+
+  const handleViewRecord = (patientId) => {
+    setSelectedPatientId(patientId)
+  }
+
+  const handleBackToList = () => {
+    setSelectedPatientId(null)
+  }
+
+  const openConsultationForm = (patientId, prefill = null) => {
+    setSelectedPatientId(patientId)
+    setPrefillData(prefill)
+    setShowConsultationForm(true)
+  }
+
+  const handleConsultationSaved = () => {
+    setShowConsultationForm(false)
+    setPrefillData(null)
+  }
+
+  const handlePatientAdded = (patientId) => {
+    setShowPatientSelector(false)
+    setSelectedPatientId(patientId)
+  }
+
+  const openPatientSelector = async () => {
+    setShowPatientSelector(true)
+    setLoadingResidents(true)
+    try {
+      const response = await axios.get(API_URL)
+      setCensusResidents(response.data)
+    } catch (error) {
+      console.error("Error fetching residents:", error)
+    }
+    setLoadingResidents(false)
+  }
+
+  const handleSelectResident = (resident) => {
+    const existingRecord = records.find(r => r.patientId === resident._id)
+    if (existingRecord) {
+      setSelectedPatientId(resident._id)
+      setShowPatientSelector(false)
+      return
+    }
+    
+    const newPatient = addPatient({
+      patientName: `${resident.firstName} ${resident.middleName ? resident.middleName + ' ' : ''}${resident.lastName} ${resident.suffix || ''}`.trim(),
+      age: resident.age,
+      sex: resident.gender,
+      bloodType: '',
+      address: `${resident.purok ? 'Purok ' + resident.purok + ', ' : ''}${resident.address || ''}`.trim(),
+      contact: resident.contactNumber || '',
+      category: 'OPD',
+      knownConditions: '',
+      allergies: ''
+    })
+    
+    setSelectedPatientId(newPatient)
+    setShowPatientSelector(false)
+  }
+
+  const filteredResidents = censusResidents.filter(r => {
+    const fullName = `${r.firstName} ${r.middleName || ''} ${r.lastName}`.toLowerCase()
+    return fullName.includes(residentSearch.toLowerCase())
+  })
+
+  if (selectedPatientId && !showConsultationForm) {
+    return (
+      <Layout title="Medical Records" subtitle="Patient Record Details">
+        <PatientRecordProfile 
+          patientId={selectedPatientId} 
+          record={getPatientRecord(selectedPatientId)}
+          onBack={handleBackToList}
+          onAddConsultation={openConsultationForm}
+          onAddPrescription={addPrescriptionToRecord}
+          onAddLabResult={addLabResultToRecord}
+          onAddImmunization={addImmunizationToRecord}
+          onDeletePrescription={deletePrescriptionFromRecord}
+          onDeleteLabResult={deleteLabResultFromRecord}
+          onDeleteImmunization={deleteImmunizationFromRecord}
+        />
+      </Layout>
+    )
+  }
+
+  if (showConsultationForm && selectedPatientId) {
+    return (
+      <Layout title="Medical Records" subtitle="Patient Record Details">
+        <PatientRecordProfile 
+          patientId={selectedPatientId} 
+          record={getPatientRecord(selectedPatientId)}
+          onBack={() => setShowConsultationForm(false)}
+          onAddConsultation={openConsultationForm}
+          onAddConsultationSave={addConsultationToRecord}
+          showConsultationForm={true}
+          prefillData={prefillData}
+          onConsultationSaved={handleConsultationSaved}
+        />
+      </Layout>
+    )
+  }
+
+  const categories = ['All', 'OPD', 'Prenatal', 'Pediatric', 'Senior', 'Emergency']
+
+  const categoryColors = {
+    OPD: { bg: '#DBEAFE', text: '#1D4ED8', icon: faFileMedical },
+    Prenatal: { bg: '#FCE7F3', text: '#DB2777', icon: faUserInjured },
+    Pediatric: { bg: '#D1FAE5', text: '#059669', icon: faUsers },
+    Senior: { bg: '#FEF3C7', text: '#D97706', icon: faUserInjured },
+    Emergency: { bg: '#FEE2E2', text: '#DC2626', icon: faUserInjured }
+  }
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return 'N/A'
+    const date = new Date(dateStr)
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  }
+
+  return (
+    <Layout 
+      title="Medical Records" 
+      subtitle="Comprehensive health records management"
+    >
+      <style>{`
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+      `}</style>
+      <style>{`
+        .stat-card-mr { background: white; padding: 1.25rem 1.5rem; border-radius: 16px; border: 1px solid #E2E8F0; transition: all 0.2s; }
+        .stat-card-mr:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); transform: translateY(-2px); }
+        .search-input-mr { width: 100%; padding: 0.625rem 1rem 0.625rem 2.5rem; border-radius: 10px; border: 1.5px solid #E2E8F0; outline: none; font-weight: 600; font-size: 0.85rem; transition: all 0.2s; }
+        .search-input-mr:focus { border-color: #4169E1; box-shadow: 0 0 0 3px rgba(65,105,225,0.1); }
+        .filter-select-mr { padding: 0.625rem 1rem; border-radius: 10px; border: 1.5px solid #E2E8F0; outline: none; font-weight: 600; font-size: 0.85rem; background: white; cursor: pointer; transition: all 0.2s; }
+        .filter-select-mr:focus { border-color: #4169E1; }
+        .patient-card-mr { background: white; border-radius: 20px; border: 1px solid #E2E8F0; overflow: hidden; cursor: pointer; transition: all 0.3s ease; }
+        .patient-card-mr:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.12); border-color: #4169E1; }
+      `}</style>
+
+      {/* Stats Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
+        <div className="stat-card-mr">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>Total Patients</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: '#4169E1' }}>{stats.totalPatients}</div>
+            </div>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #4169E1, #1E40AF)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <FontAwesomeIcon icon={faUsers} style={{ color: 'white', fontSize: '1.25rem' }} />
+            </div>
+          </div>
+        </div>
+        <div className="stat-card-mr">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>Consultations</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: '#10B981' }}>{stats.totalConsultations}</div>
+            </div>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #10B981, #059669)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <FontAwesomeIcon icon={faStethoscope} style={{ color: 'white', fontSize: '1.25rem' }} />
+            </div>
+          </div>
+        </div>
+        <div className="stat-card-mr">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>Prescriptions</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: '#8B5CF6' }}>{stats.totalPrescriptions}</div>
+            </div>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #8B5CF6, #6D28D9)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <FontAwesomeIcon icon={faPills} style={{ color: 'white', fontSize: '1.25rem' }} />
+            </div>
+          </div>
+        </div>
+        <div className="stat-card-mr">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', marginBottom: '4px' }}>Immunizations</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 900, color: '#F59E0B' }}>{stats.totalImmunizations}</div>
+            </div>
+            <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #F59E0B, #D97706)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <FontAwesomeIcon icon={faSyringe} style={{ color: 'white', fontSize: '1.25rem' }} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Search & Filters */}
+      <div style={{ 
+        display: 'flex', 
+        gap: '12px', 
+        marginBottom: '1rem', 
+        flexWrap: 'wrap',
+        background: 'white',
+        padding: '1rem 1.25rem',
+        borderRadius: '16px',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+        alignItems: 'center'
+      }}>
+        <div style={{ position: 'relative', flex: '1 1 280px', minWidth: '200px' }}>
+          <FontAwesomeIcon 
+            icon={faSearch} 
+            style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', zIndex: 1 }} 
+          />
+          <input
+            type="text"
+            placeholder="Search patient name or ID..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="search-input-mr"
+          />
+        </div>
+
+        <button
+          onClick={fetchMedicalRecords}
+          disabled={loading}
+          style={{
+            background: 'white',
+            border: '1.5px solid #E2E8F0',
+            borderRadius: '10px',
+            padding: '0.625rem 1rem',
+            color: '#64748B',
+            fontWeight: 700,
+            fontSize: '0.8rem',
+            cursor: loading ? 'not-allowed' : 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            opacity: loading ? 0.6 : 1,
+            transition: 'all 0.2s',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          <FontAwesomeIcon icon={faSync} style={{ fontSize: '0.85rem', animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+          Refresh
+        </button>
+        <button
+          onClick={openPatientSelector}
+          style={{
+            background: 'linear-gradient(135deg, #10B981, #059669)',
+            border: 'none',
+            borderRadius: '10px',
+            padding: '0.625rem 1rem',
+            color: 'white',
+            fontWeight: 700,
+            fontSize: '0.8rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: '0 4px 12px rgba(16,185,129,0.3)',
+            whiteSpace: 'nowrap',
+            transition: 'all 0.2s'
+          }}
+        >
+          <FontAwesomeIcon icon={faPlus} style={{ fontSize: '0.85rem' }} />
+          Add Patient
+        </button>
+      </div>
+
+      {/* Category Filter Pills */}
+      <div style={{ display: 'flex', gap: '10px', marginBottom: '1.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748B', marginRight: '4px' }}>Filter:</span>
+        {categories.map((cat, index) => {
+          const style = categoryColors[cat] || { bg: '#F1F5F9', text: '#64748B' }
+          const isActive = categoryFilter === cat || (cat === 'All' && categoryFilter === 'All')
+          const iconMap = {
+            'All': faUsers,
+            'OPD': faFileMedical,
+            'Prenatal': faUserInjured,
+            'Pediatric': faUsers,
+            'Senior': faUserInjured,
+            'Emergency': faUserInjured
+          }
+          return (
+            <button
+              key={cat}
+              onClick={() => setCategoryFilter(cat)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 14px',
+                borderRadius: '25px',
+                border: isActive ? 'none' : '1.5px solid',
+                background: isActive 
+                  ? `linear-gradient(135deg, ${style.text}, ${style.text}CC)` 
+                  : style.bg,
+                color: isActive ? 'white' : style.text,
+                borderColor: isActive ? 'transparent' : `${style.text}50`,
+                fontWeight: 700,
+                fontSize: '0.75rem',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: isActive ? `0 4px 12px ${style.text}40` : 'none',
+                fontFamily: 'inherit'
+              }}
+            >
+              <FontAwesomeIcon icon={iconMap[cat]} style={{ fontSize: '0.7rem' }} />
+              {cat}
+            </button>
+          )
+        })}
+      </div>
+
+      {loading ? (
+        <div style={{ 
+          textAlign: 'center', 
+          padding: '6rem 2rem', 
+          background: 'white', 
+          borderRadius: '24px',
+          border: '2px dashed #E2E8F0'
+        }}>
+          <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#EEF2FF', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+            <FontAwesomeIcon icon={faSync} size="2x" style={{ color: '#4169E1', animation: 'spin 1s linear infinite' }} />
+          </div>
+          <h3 style={{ margin: '0 0 8px', fontSize: '1.25rem', fontWeight: 800, color: '#475569' }}>
+            Loading medical records...
+          </h3>
+          <p style={{ margin: 0, color: '#94A3B8', fontWeight: 500 }}>
+            Please wait while we fetch the data
+          </p>
+          <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
+        </div>
+      ) : filteredRecords.length === 0 ? (
+        <div style={{ 
+          textAlign: 'center', 
+          padding: '6rem 2rem', 
+          background: 'white', 
+          borderRadius: '24px',
+          border: '2px dashed #E2E8F0'
+        }}>
+          <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+            <FontAwesomeIcon icon={faUserInjured} size="2x" style={{ color: '#CBD5E1' }} />
+          </div>
+          <h3 style={{ margin: '0 0 8px', fontSize: '1.25rem', fontWeight: 800, color: '#475569' }}>
+            No patient records found
+          </h3>
+          <p style={{ margin: 0, color: '#94A3B8', fontWeight: 500 }}>
+            {searchQuery || categoryFilter !== "All" ? "Try adjusting your search or filters" : "Add patients using the Add Patient button"}
+          </p>
+        </div>
+      ) : (
+        <div style={{ 
+          display: 'grid', 
+          gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', 
+          gap: '1.25rem' 
+        }}>
+          {filteredRecords.map(record => {
+            const categoryStyle = categoryColors[record.category] || { bg: '#F1F5F9', text: '#64748B' }
+            const initials = record.patientAvatar || record.patientName?.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+            
+            return (
+              <div 
+                key={record.patientId}
+                className="patient-card-mr"
+                onClick={() => handleViewRecord(record.patientId)}
+              >
+                <div style={{ height: '8px', background: `linear-gradient(90deg, ${categoryStyle.text}, ${categoryStyle.text}80)` }}></div>
+                
+                <div style={{ padding: '1.5rem' }}>
+                  <div style={{ display: 'flex', gap: '14px', marginBottom: '1rem' }}>
+                    <div style={{
+                      width: '60px',
+                      height: '60px',
+                      borderRadius: '16px',
+                      background: `linear-gradient(135deg, ${categoryStyle.bg}, ${categoryStyle.text}40)`,
+                      color: categoryStyle.text,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '1.25rem',
+                      fontWeight: 900,
+                      boxShadow: `0 4px 12px ${categoryStyle.text}20`
+                    }}>
+                      {initials}
+                    </div>
+                    
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <h3 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 800, color: '#0F172A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {record.patientName}
+                      </h3>
+                      <p style={{ margin: 0, fontSize: '0.75rem', fontFamily: 'monospace', fontWeight: 700, color: '#4169E1', background: '#EEF2FF', padding: '2px 8px', borderRadius: '4px', display: 'inline-block' }}>
+                        {record.patientId}
+                      </p>
+                      <span style={{
+                        display: 'inline-block',
+                        marginTop: '8px',
+                        marginLeft: '8px',
+                        padding: '4px 12px',
+                        borderRadius: '999px',
+                        fontSize: '0.65rem',
+                        fontWeight: 800,
+                        background: categoryStyle.bg,
+                        color: categoryStyle.text,
+                        textTransform: 'uppercase'
+                      }}>
+                        {record.category}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div style={{ 
+                    display: 'grid', 
+                    gridTemplateColumns: 'repeat(4, 1fr)', 
+                    gap: '8px',
+                    padding: '12px',
+                    background: '#F8FAFC',
+                    borderRadius: '12px',
+                    marginBottom: '1rem'
+                  }}>
+                    <div style={{ textAlign: 'center' }}>
+                      <FontAwesomeIcon icon={faStethoscope} style={{ fontSize: '0.9rem', color: '#10B981', marginBottom: '4px' }} />
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#1E293B' }}>{record.consultations?.length || 0}</div>
+                      <div style={{ fontSize: '0.55rem', color: '#94A3B8' }}>Consult</div>
+                    </div>
+                    <div style={{ textAlign: 'center' }}>
+                      <FontAwesomeIcon icon={faPills} style={{ fontSize: '0.9rem', color: '#8B5CF6', marginBottom: '4px' }} />
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#1E293B' }}>{record.prescriptions?.length || 0}</div>
+                      <div style={{ fontSize: '0.55rem', color: '#94A3B8' }}>Rx</div>
+                    </div>
+                    <div style={{ textAlign: 'center' }}>
+                      <FontAwesomeIcon icon={faVial} style={{ fontSize: '0.9rem', color: '#F59E0B', marginBottom: '4px' }} />
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#1E293B' }}>{record.labResults?.length || 0}</div>
+                      <div style={{ fontSize: '0.55rem', color: '#94A3B8' }}>Lab</div>
+                    </div>
+                    <div style={{ textAlign: 'center' }}>
+                      <FontAwesomeIcon icon={faSyringe} style={{ fontSize: '0.9rem', color: '#EF4444', marginBottom: '4px' }} />
+                      <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#1E293B' }}>{record.immunizations?.length || 0}</div>
+                      <div style={{ fontSize: '0.55rem', color: '#94A3B8' }}>Immune</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', padding: '8px 12px', background: '#FEFCE8', borderRadius: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <FontAwesomeIcon icon={faCalendarAlt} style={{ fontSize: '0.75rem', color: '#D97706' }} />
+                      <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#D97706' }}>Last Visit</span>
+                    </div>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400E' }}>{formatDate(record.lastVisit)}</span>
+                  </div>
+
+                  <button
+                    onClick={(e) => { e.stopPropagation(); handleViewRecord(record.patientId) }}
+                    style={{
+                      width: '100%',
+                      padding: '0.875rem',
+                      background: 'linear-gradient(135deg, #4169E1, #1E40AF)',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '12px',
+                      fontWeight: 700,
+                      fontSize: '0.85rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      boxShadow: '0 4px 12px rgba(65,105,225,0.3)'
+                    }}
+                  >
+                    <FontAwesomeIcon icon={faEye} />
+                    View Full Record
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {filteredRecords.length > 0 && (
+        <div style={{ 
+          display: 'flex', 
+          justifyContent: 'center', 
+          marginTop: '2rem',
+          padding: '1rem'
+        }}>
+          <div style={{ background: 'white', padding: '12px 24px', borderRadius: '30px', border: '1px solid #E2E8F0' }}>
+            <span style={{ color: '#64748B', fontWeight: 600, fontSize: '0.85rem' }}>
+              Showing <span style={{ color: '#4169E1', fontWeight: 800 }}>{filteredRecords.length}</span> patient{filteredRecords.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {showPatientSelector && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+          padding: '1rem'
+        }}>
+          <div style={{
+            background: 'white',
+            borderRadius: '24px',
+            width: '100%',
+            maxWidth: '500px',
+            maxHeight: '80vh',
+            overflow: 'hidden',
+            boxShadow: '0 24px 48px rgba(0,0,0,0.2)'
+          }}>
+            <div style={{
+              background: 'linear-gradient(135deg, #4169E1, #1E40AF)',
+              padding: '1.5rem 2rem',
+              borderRadius: '24px 24px 0 0',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  background: 'rgba(255,255,255,0.2)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  <FontAwesomeIcon icon={faUserInjured} style={{ color: 'white', fontSize: '1.25rem' }} />
+                </div>
+                <div>
+                  <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'white' }}>Select Patient</h2>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'rgba(255,255,255,0.8)' }}>Choose from census residents</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowPatientSelector(false)}
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  border: 'none',
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <FontAwesomeIcon icon={faTimes} style={{ color: 'white' }} />
+              </button>
+            </div>
+
+            <div style={{ padding: '1.5rem' }}>
+              <div style={{ position: 'relative', marginBottom: '1rem' }}>
+                <FontAwesomeIcon 
+                  icon={faSearch} 
+                  style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} 
+                />
+                <input
+                  type="text"
+                  placeholder="Search residents..."
+                  value={residentSearch}
+                  onChange={(e) => setResidentSearch(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.875rem 1rem 0.875rem 2.75rem',
+                    borderRadius: '12px',
+                    border: '2px solid #E2E8F0',
+                    fontSize: '0.9rem',
+                    fontWeight: 600,
+                    outline: 'none',
+                    boxSizing: 'border-box'
+                  }}
+                />
+              </div>
+
+              {loadingResidents ? (
+                <div style={{ textAlign: 'center', padding: '2rem', color: '#64748B' }}>Loading...</div>
+              ) : filteredResidents.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '2rem', color: '#64748B' }}>
+                  No residents found. Register residents in Census first.
+                </div>
+              ) : (
+                <div style={{ maxHeight: '300px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {filteredResidents.map(resident => {
+                    const fullName = `${resident.firstName} ${resident.middleName || ''} ${resident.lastName} ${resident.suffix || ''}`.trim()
+                    const existingRecord = records.find(r => r.patientId === resident._id)
+                    
+                    return (
+                      <button
+                        key={resident._id}
+                        onClick={() => handleSelectResident(resident)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px',
+                          padding: '12px 16px',
+                          background: existingRecord ? '#F0FDF4' : 'white',
+                          border: `2px solid ${existingRecord ? '#10B981' : '#E2E8F0'}`,
+                          borderRadius: '12px',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          width: '100%'
+                        }}
+                      >
+                        <div style={{
+                          width: '44px',
+                          height: '44px',
+                          borderRadius: '12px',
+                          background: existingRecord ? '#10B981' : '#4169E1',
+                          color: 'white',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 800,
+                          fontSize: '0.9rem'
+                        }}>
+                          {resident.firstName?.[0]}{resident.lastName?.[0]}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: 700, color: '#1E293B', fontSize: '0.95rem' }}>{fullName}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                            {resident.age} yrs, {resident.gender} {resident.purok ? `• Purok ${resident.purok}` : ''}
+                          </div>
+                        </div>
+                        {existingRecord && (
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#10B981', background: '#D1FAE5', padding: '4px 8px', borderRadius: '4px' }}>
+                            Has Record
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </Layout>
+  )
+}

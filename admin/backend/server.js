@@ -2,6 +2,20 @@
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
+
+// Import models (register them with mongoose)
+require("./models/admin");
+require("./models/patient");
+require("./models/resident");
+require("./models/appointment");
+require("./models/attendance");
+require("./models/event");
+require("./models/schedule");
+require("./models/record");
+require("./models/announcement");
+
+// Import routes
+const authRoutes = require("./routes/authRoutes");
 const patientRoutes = require("./routes/patientRoutes");
 const scheduleRoutes = require("./routes/scheduleRoutes");
 const residentRoutes = require("./routes/residentRoutes");
@@ -9,13 +23,10 @@ const eventRoutes = require("./routes/eventRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
 const announcementRoutes = require("./routes/announcementRoutes");
 const recordRoutes = require("./routes/recordRoutes");
-const userRoutes = require("./routes/userRoutes");
+const appointmentRoutes = require("./routes/appointmentRoutes");
 
 // Initialize app (MUST come before using app)
 const app = express();
-
-// Connect to MongoDB
-connectDB();
 
 // Middleware
 app.use(cors());
@@ -29,6 +40,7 @@ app.use((req, res, next) => {
 });
 
 // Routes
+app.use("/api/auth", authRoutes);
 app.use("/api/patients", patientRoutes);
 app.use("/api/schedules", scheduleRoutes);
 app.use("/api/residents", residentRoutes);
@@ -36,7 +48,7 @@ app.use("/api/events", eventRoutes);
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/announcements", announcementRoutes);
 app.use("/api/records", recordRoutes);
-app.use("/api/users", userRoutes);
+app.use("/api/appointments", appointmentRoutes);
 
 // Test route
 app.get("/", (req, res) => {
@@ -44,7 +56,25 @@ app.get("/", (req, res) => {
 });
 
 // Start server
-const PORT = 5000;
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+const PORT = process.env.PORT || 5000;
+
+// Connect to MongoDB and then start server
+const startServer = async () => {
+  try {
+    await connectDB();
+    console.log("MongoDB Connected to 'CHESMS_System'");
+    
+    // Create default admin user
+    const authController = require("./controllers/authController");
+    await authController.createDefaultAdmin();
+    
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+};
+
+startServer();

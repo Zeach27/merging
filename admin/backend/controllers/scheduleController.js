@@ -2,7 +2,7 @@ const Schedule = require("../models/schedule");
 
 exports.getSchedules = async (req, res) => {
   try {
-    const schedules = await Schedule.find().populate('patient').sort({ date: 1 });
+    const schedules = await Schedule.find().sort({ date: 1 });
     res.json(schedules);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -12,8 +12,8 @@ exports.getSchedules = async (req, res) => {
 exports.createSchedule = async (req, res) => {
   try {
     const newSchedule = new Schedule(req.body);
-    const savedSchedule = await newSchedule.save();
-    res.status(201).json(savedSchedule);
+    await newSchedule.save();
+    res.status(201).json(newSchedule);
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
@@ -22,7 +22,7 @@ exports.createSchedule = async (req, res) => {
 exports.updateStatus = async (req, res) => {
   try {
     const updated = await Schedule.findByIdAndUpdate(
-      req.params.id, 
+      req.params.id,
       { status: req.body.status },
       { new: true }
     );
@@ -34,8 +34,7 @@ exports.updateStatus = async (req, res) => {
 
 exports.getSchedulesByPatient = async (req, res) => {
   try {
-    const schedules = await Schedule.find({ patient: req.params.patientId })
-      .sort({ date: 1 });
+    const schedules = await Schedule.find({ patient: req.params.patientId }).sort({ date: 1 });
     res.json(schedules);
   } catch (err) {
     res.status(500).json({ message: err.message });

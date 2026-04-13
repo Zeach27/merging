@@ -160,24 +160,24 @@ export default function Notifications() {
         </button>
       }
     >
-      <section className="animate-fade-in" style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', background: 'white', padding: '12px', borderRadius: '20px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-sm)' }}>
+      <section className="animate-fade-in" style={{ marginBottom: '1.5rem' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center', background: 'white', padding: '10px 14px', borderRadius: '16px', border: '1px solid #E2E8F0', boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ position: 'relative', flex: 1 }}>
-            <FontAwesomeIcon icon={faSearch} style={{ position: 'absolute', left: '1.25rem', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
+            <FontAwesomeIcon icon={faSearch} style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', fontSize: '0.85rem' }} />
             <input 
-              style={{ width: '100%', padding: '0.875rem 1rem 0.875rem 3.25rem', borderRadius: '14px', border: 'none', background: '#F8FAFC', outline: 'none', fontSize: '0.9375rem', fontWeight: 600 }} 
+              style={{ width: '100%', padding: '0.625rem 1rem 0.625rem 2.75rem', borderRadius: '10px', border: 'none', background: '#F8FAFC', outline: 'none', fontSize: '0.85rem', fontWeight: 600 }} 
               placeholder="Search notifications..." 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '6px' }}>
             {['All', 'alert', 'event', 'resident', 'record'].map(type => (
                <button 
                 key={type} 
                 onClick={() => setFilterRole(type)}
                 className={`button ${filterType === type ? 'button--primary' : 'button--secondary'}`} 
-                style={{ height: '44px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 800, textTransform: 'capitalize' }}
+                style={{ height: '36px', padding: '0 12px', borderRadius: '10px', fontSize: '0.7rem', fontWeight: 700, textTransform: 'capitalize' }}
                >
                 {type === 'alert' ? 'Alerts' : type === 'event' ? 'Events' : type === 'resident' ? 'Users' : type === 'record' ? 'Records' : 'All'}
                </button>
@@ -187,11 +187,11 @@ export default function Notifications() {
       </section>
 
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '10rem 0' }}>
-          <FontAwesomeIcon icon={faSync} spin size="3x" style={{ color: '#E2E8F0' }} />
+        <div style={{ textAlign: 'center', padding: '8rem 0' }}>
+          <FontAwesomeIcon icon={faSync} spin size="2.5x" style={{ color: '#E2E8F0' }} />
         </div>
       ) : (
-        <div style={{ background: 'white', borderRadius: '24px', border: '1px solid #E2E8F0', overflow: 'hidden', marginBottom: '3rem' }}>
+        <div style={{ background: 'white', borderRadius: '20px', border: '1px solid #E2E8F0', overflow: 'hidden', marginBottom: '2rem' }}>
           {filtered.length > 0 ? filtered.map((n, idx) => {
             const colors = getNotifColors(n.type);
             const isRead = readIds.includes(n.id);
@@ -201,56 +201,56 @@ export default function Notifications() {
                 onClick={() => handleNotifClick(n)}
                 className="interactive-item"
                 style={{ 
-                  padding: '1.5rem 2rem', 
+                  padding: '1rem 1.25rem', 
                   display: 'flex', 
                   alignItems: 'center', 
-                  gap: '2rem',
+                  gap: '1rem',
                   borderBottom: idx === filtered.length - 1 ? 'none' : '1px solid #F1F5F9',
                   cursor: 'pointer',
-                  background: isRead ? 'transparent' : 'rgba(65, 105, 225, 0.06)',
+                  background: isRead ? 'transparent' : 'rgba(65, 105, 225, 0.05)',
                   transition: 'all 0.2s ease'
                 }}
               >
                 <div style={{ 
-                  width: '54px', height: '54px', borderRadius: '16px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem',
+                  width: '42px', height: '42px', borderRadius: '12px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem',
                   background: colors.bg, color: colors.text, position: 'relative'
                 }}>
                   <FontAwesomeIcon icon={getNotifIcon(n.type)} />
                   {!isRead && (
-                    <span style={{ position: 'absolute', top: '-4px', right: '-4px', width: '12px', height: '12px', background: '#4169E1', borderRadius: '50%', border: '2px solid white' }}></span>
+                    <span style={{ position: 'absolute', top: '-3px', right: '-3px', width: '10px', height: '10px', background: '#4169E1', borderRadius: '50%', border: '2px solid white' }}></span>
                   )}
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                    <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: isRead ? 700 : 900, color: isRead ? '#475569' : '#0F172A' }}>{n.title}</h4>
-                    {!isRead && <span style={{ background: '#4169E1', color: 'white', fontSize: '0.6rem', fontWeight: 900, padding: '2px 6px', borderRadius: '6px' }}>NEW</span>}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
+                    <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: isRead ? 700 : 800, color: isRead ? '#64748B' : '#0F172A' }}>{n.title}</h4>
+                    {!isRead && <span style={{ background: '#4169E1', color: 'white', fontSize: '0.55rem', fontWeight: 800, padding: '2px 5px', borderRadius: '4px' }}>NEW</span>}
                   </div>
-                  <p style={{ margin: 0, fontSize: '0.9rem', color: isRead ? '#94A3B8' : '#64748B', fontWeight: isRead ? 500 : 600 }}>{n.message}</p>
+                  <p style={{ margin: 0, fontSize: '0.8rem', color: isRead ? '#94A3B8' : '#64748B', fontWeight: isRead ? 400 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.message}</p>
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, color: isRead ? '#94A3B8' : '#1E293B' }}>{n.date}</span>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8' }}>{n.time}</span>
+                  <span style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: isRead ? '#94A3B8' : '#475569' }}>{n.date}</span>
+                  <span style={{ fontSize: '0.65rem', fontWeight: 600, color: '#94A3B8' }}>{n.time}</span>
                 </div>
-                <FontAwesomeIcon icon={faChevronRight} style={{ color: isRead ? '#E2E8F0' : '#4169E1', fontSize: '0.9rem' }} />
+                <FontAwesomeIcon icon={faChevronRight} style={{ color: isRead ? '#E2E8F0' : '#4169E1', fontSize: '0.8rem', flexShrink: 0 }} />
               </div>
             );
           }) : (
-            <div style={{ padding: '5rem 1rem', textAlign: 'center' }}>
-              <FontAwesomeIcon icon={faBell} size="3x" style={{ color: '#F1F5F9', marginBottom: '1rem' }} />
-              <p style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#94A3B8' }}>No notifications found</p>
-              <p style={{ margin: '4px 0 0', color: '#CBD5E1', fontWeight: 600 }}>Try adjusting your search or filters</p>
+            <div style={{ padding: '4rem 1rem', textAlign: 'center' }}>
+              <FontAwesomeIcon icon={faBell} size="2.5x" style={{ color: '#F1F5F9', marginBottom: '0.75rem' }} />
+              <p style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#94A3B8' }}>No notifications found</p>
+              <p style={{ margin: '4px 0 0', color: '#CBD5E1', fontWeight: 500, fontSize: '0.85rem' }}>Try adjusting your search or filters</p>
             </div>
           )}
         </div>
       )}
 
-      {/* DETAIL MODAL */}
+      {/* DETAIL MODAL - Compact Version */}
       {isModalOpen && selectedNotif && (
-        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '1rem' }}>
-          <div className="report-card animate-scale-in" style={{ width: '100%', maxWidth: '550px', padding: '0', borderRadius: '28px', overflow: 'hidden', background: 'white' }}>
+        <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '1rem' }}>
+          <div className="report-card animate-scale-in" style={{ width: '100%', maxWidth: '480px', padding: '0', borderRadius: '20px', overflow: 'hidden', background: 'white' }}>
             <div style={{ 
               background: getNotifColors(selectedNotif.type).bg, 
-              padding: '2.5rem 2rem', 
+              padding: '1.5rem 1.25rem', 
               color: getNotifColors(selectedNotif.type).text,
               display: 'flex',
               flexDirection: 'column',
@@ -258,56 +258,58 @@ export default function Notifications() {
               textAlign: 'center',
               position: 'relative'
             }}>
-              <button onClick={() => setIsModalOpen(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'white', border: 'none', color: '#64748B', width: '32px', height: '32px', borderRadius: '50%', cursor: 'pointer', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}><FontAwesomeIcon icon={faTimes} /></button>
+              <button onClick={() => setIsModalOpen(false)} style={{ position: 'absolute', top: '1rem', right: '1rem', background: 'white', border: 'none', color: '#64748B', width: '28px', height: '28px', borderRadius: '50%', cursor: 'pointer', boxShadow: '0 2px 5px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <FontAwesomeIcon icon={faTimes} style={{ fontSize: '0.8rem' }} />
+              </button>
               
               <div style={{ 
-                width: '80px', height: '80px', borderRadius: '28px', background: 'white', 
-                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2.5rem',
-                marginBottom: '1.25rem', boxShadow: '0 10px 20px rgba(0,0,0,0.06)'
+                width: '56px', height: '56px', borderRadius: '16px', background: 'white', 
+                display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.75rem',
+                marginBottom: '0.75rem', boxShadow: '0 4px 12px rgba(0,0,0,0.08)'
               }}>
                 <FontAwesomeIcon icon={getNotifIcon(selectedNotif.type)} />
               </div>
-              <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900 }}>{selectedNotif.title}</h2>
-              <span style={{ fontSize: '0.8rem', fontWeight: 800, marginTop: '6px', opacity: 0.8 }}>{selectedNotif.fullDate}</span>
+              <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>{selectedNotif.title}</h2>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, marginTop: '4px', opacity: 0.8 }}>{selectedNotif.fullDate}</span>
             </div>
             
-            <div style={{ padding: '2.5rem' }}>
-              <div style={{ marginBottom: '2rem' }}>
-                <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#94A3B8', display: 'block', marginBottom: '10px', letterSpacing: '0.05em' }}>DETAILED INFORMATION</label>
-                <p style={{ margin: 0, fontSize: '1.1rem', color: '#1E293B', fontWeight: 600, lineHeight: 1.7 }}>{selectedNotif.description || selectedNotif.message}</p>
+            <div style={{ padding: '1.25rem' }}>
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ fontSize: '0.6rem', fontWeight: 800, color: '#94A3B8', display: 'block', marginBottom: '6px', letterSpacing: '0.05em' }}>DETAILS</label>
+                <p style={{ margin: 0, fontSize: '0.9rem', color: '#1E293B', fontWeight: 500, lineHeight: 1.5 }}>{selectedNotif.description || selectedNotif.message}</p>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', background: '#F8FAFC', padding: '1.5rem', borderRadius: '20px', border: '1px solid #F1F5F9' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', background: '#F8FAFC', padding: '1rem', borderRadius: '12px', border: '1px solid #F1F5F9' }}>
                 <div>
-                  <label style={{ fontSize: '0.6rem', fontWeight: 900, color: '#94A3B8', display: 'block', marginBottom: '4px' }}>TIME LOGGED</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: 700, fontSize: '0.9rem' }}>
-                    <FontAwesomeIcon icon={faClock} style={{ color: '#CBD5E1' }} /> {selectedNotif.time}
+                  <label style={{ fontSize: '0.55rem', fontWeight: 800, color: '#94A3B8', display: 'block', marginBottom: '3px' }}>TIME</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569', fontWeight: 600, fontSize: '0.8rem' }}>
+                    <FontAwesomeIcon icon={faClock} style={{ color: '#CBD5E1', fontSize: '0.75rem' }} /> {selectedNotif.time}
                   </div>
                 </div>
                 
                 {selectedNotif.location && (
                   <div>
-                    <label style={{ fontSize: '0.6rem', fontWeight: 900, color: '#94A3B8', display: 'block', marginBottom: '4px' }}>LOCATION</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: 700, fontSize: '0.9rem' }}>
-                      <FontAwesomeIcon icon={faMapMarkerAlt} style={{ color: '#CBD5E1' }} /> {selectedNotif.location}
+                    <label style={{ fontSize: '0.55rem', fontWeight: 800, color: '#94A3B8', display: 'block', marginBottom: '3px' }}>LOCATION</label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569', fontWeight: 600, fontSize: '0.8rem' }}>
+                      <FontAwesomeIcon icon={faMapMarkerAlt} style={{ color: '#CBD5E1', fontSize: '0.75rem' }} /> {selectedNotif.location}
                     </div>
                   </div>
                 )}
 
                 {selectedNotif.author && (
                   <div>
-                    <label style={{ fontSize: '0.6rem', fontWeight: 900, color: '#94A3B8', display: 'block', marginBottom: '4px' }}>ISSUED BY</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: 700, fontSize: '0.9rem' }}>
-                      <FontAwesomeIcon icon={faUser} style={{ color: '#CBD5E1' }} /> {selectedNotif.author}
+                    <label style={{ fontSize: '0.55rem', fontWeight: 800, color: '#94A3B8', display: 'block', marginBottom: '3px' }}>ISSUED BY</label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569', fontWeight: 600, fontSize: '0.8rem' }}>
+                      <FontAwesomeIcon icon={faUser} style={{ color: '#CBD5E1', fontSize: '0.75rem' }} /> {selectedNotif.author}
                     </div>
                   </div>
                 )}
 
                 {selectedNotif.purok && (
                   <div>
-                    <label style={{ fontSize: '0.6rem', fontWeight: 900, color: '#94A3B8', display: 'block', marginBottom: '4px' }}>PUROK AREA</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#475569', fontWeight: 700, fontSize: '0.9rem' }}>
-                      <FontAwesomeIcon icon={faMapMarkerAlt} style={{ color: '#CBD5E1' }} /> Purok {selectedNotif.purok}
+                    <label style={{ fontSize: '0.55rem', fontWeight: 800, color: '#94A3B8', display: 'block', marginBottom: '3px' }}>PUROK</label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569', fontWeight: 600, fontSize: '0.8rem' }}>
+                      <FontAwesomeIcon icon={faMapMarkerAlt} style={{ color: '#CBD5E1', fontSize: '0.75rem' }} /> Purok {selectedNotif.purok}
                     </div>
                   </div>
                 )}
@@ -316,12 +318,13 @@ export default function Notifications() {
               <button 
                 onClick={() => setIsModalOpen(false)}
                 style={{ 
-                  width: '100%', padding: '1.25rem', borderRadius: '18px', border: 'none',
-                  background: '#1E293B', color: 'white', fontWeight: 800, cursor: 'pointer',
-                  marginTop: '2rem', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(30,41,59,0.2)'
+                  width: '100%', padding: '0.875rem', borderRadius: '12px', border: 'none',
+                  background: '#1E293B', color: 'white', fontWeight: 700, cursor: 'pointer',
+                  marginTop: '1rem', transition: 'all 0.2s', boxShadow: '0 4px 12px rgba(30,41,59,0.2)',
+                  fontSize: '0.85rem'
                 }}
               >
-                Close Notification
+                Close
               </button>
             </div>
           </div>

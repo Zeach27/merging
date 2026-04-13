@@ -11,21 +11,12 @@ import {
   faTimes,
   faSignOutAlt,
   faUser, 
-  faKey,
-  faCheckDouble,
-  faEnvelope,
-  faPhone,
-  faMapMarkerAlt,
-  faShieldAlt,
-  faHistory,
-  faCamera,
   faBars,
-  faSearch,
   faUserPlus,
   faClipboardCheck,
-  faInfoCircle,
   faClock,
-  faCircle
+  faMapMarkerAlt,
+  faHeartPulse
   } from "@fortawesome/free-solid-svg-icons";
 
 function TopNavbar({ onMenuClick }) {
@@ -125,6 +116,8 @@ function TopNavbar({ onMenuClick }) {
           localStorage.removeItem("isAuthenticated");
           localStorage.removeItem("adminId");
           localStorage.removeItem("adminName");
+          localStorage.removeItem("adminEmail");
+          localStorage.removeItem("adminPosition");
           window.location.href = "/login";
       }
   };
@@ -177,11 +170,11 @@ function TopNavbar({ onMenuClick }) {
     if (!isModalOpen || !selectedNotif) return null;
 
     const modalContent = (
-      <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.85)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '1rem' }}>
-        <div className="report-card animate-scale-in" style={{ width: '100%', maxWidth: '500px', padding: '0', borderRadius: '28px', overflow: 'hidden', background: 'white' }}>
+      <div className="modal-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '1rem' }}>
+        <div className="report-card animate-scale-in" style={{ width: '100%', maxWidth: '400px', padding: '0', borderRadius: '20px', overflow: 'hidden', background: 'white' }}>
           <div style={{ 
             background: getNotifColors(selectedNotif.type).bg, 
-            padding: '2.5rem 2rem', 
+            padding: '1.5rem 1.25rem', 
             color: getNotifColors(selectedNotif.type).text,
             display: 'flex',
             flexDirection: 'column',
@@ -189,42 +182,44 @@ function TopNavbar({ onMenuClick }) {
             textAlign: 'center',
             position: 'relative'
           }}>
-            <button onClick={() => setIsModalOpen(false)} style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'white', border: 'none', color: '#64748B', width: '32px', height: '32px', borderRadius: '50%', cursor: 'pointer', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}><FontAwesomeIcon icon={faTimes} /></button>
+            <button onClick={() => setIsModalOpen(false)} style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', background: 'white', border: 'none', color: '#64748B', width: '28px', height: '28px', borderRadius: '50%', cursor: 'pointer', boxShadow: '0 2px 5px rgba(0,0,0,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <FontAwesomeIcon icon={faTimes} style={{ fontSize: '0.75rem' }} />
+            </button>
             
             <div style={{ 
-              width: '70px', height: '70px', borderRadius: '24px', background: 'white', 
-              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem',
-              marginBottom: '1rem', boxShadow: '0 8px 15px rgba(0,0,0,0.05)'
+              width: '52px', height: '52px', borderRadius: '14px', background: 'white', 
+              display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem',
+              marginBottom: '0.625rem', boxShadow: '0 4px 10px rgba(0,0,0,0.06)'
             }}>
               <FontAwesomeIcon icon={getNotifIcon(selectedNotif.type)} />
             </div>
-            <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900 }}>{selectedNotif.title}</h2>
-            <span style={{ fontSize: '0.75rem', fontWeight: 800, marginTop: '4px', opacity: 0.8 }}>{selectedNotif.fullDate}</span>
+            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>{selectedNotif.title}</h2>
+            <span style={{ fontSize: '0.65rem', fontWeight: 700, marginTop: '3px', opacity: 0.8 }}>{selectedNotif.fullDate}</span>
           </div>
           
-          <div style={{ padding: '2rem' }}>
-            <div style={{ marginBottom: '1.5rem' }}>
-              <label style={{ fontSize: '0.65rem', fontWeight: 900, color: '#94A3B8', display: 'block', marginBottom: '8px', letterSpacing: '0.05em' }}>INFORMATION</label>
-              <p style={{ margin: 0, fontSize: '1rem', color: '#1E293B', fontWeight: 600, lineHeight: 1.6 }}>{selectedNotif.description || selectedNotif.message}</p>
+          <div style={{ padding: '1.25rem' }}>
+            <div style={{ marginBottom: '1rem' }}>
+              <label style={{ fontSize: '0.55rem', fontWeight: 800, color: '#94A3B8', display: 'block', marginBottom: '5px', letterSpacing: '0.05em' }}>DETAILS</label>
+              <p style={{ margin: 0, fontSize: '0.875rem', color: '#1E293B', fontWeight: 500, lineHeight: 1.5 }}>{selectedNotif.description || selectedNotif.message}</p>
             </div>
 
-            <div style={{ background: '#F8FAFC', borderRadius: '16px', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <FontAwesomeIcon icon={faClock} style={{ color: '#CBD5E1', width: '16px' }} />
-                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569' }}>Logged at {selectedNotif.time}</span>
+            <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '0.875rem', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <FontAwesomeIcon icon={faClock} style={{ color: '#CBD5E1', width: '14px' }} />
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569' }}>{selectedNotif.time}</span>
               </div>
 
               {selectedNotif.location && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <FontAwesomeIcon icon={faMapMarkerAlt} style={{ color: '#CBD5E1', width: '16px' }} />
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569' }}>{selectedNotif.location}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <FontAwesomeIcon icon={faMapMarkerAlt} style={{ color: '#CBD5E1', width: '14px' }} />
+                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569' }}>{selectedNotif.location}</span>
                 </div>
               )}
 
               {selectedNotif.author && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <FontAwesomeIcon icon={faUser} style={{ color: '#CBD5E1', width: '16px' }} />
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569' }}>By {selectedNotif.author}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <FontAwesomeIcon icon={faUser} style={{ color: '#CBD5E1', width: '14px' }} />
+                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#475569' }}>{selectedNotif.author}</span>
                 </div>
               )}
             </div>
@@ -232,9 +227,10 @@ function TopNavbar({ onMenuClick }) {
             <button 
               onClick={() => setIsModalOpen(false)}
               style={{ 
-                width: '100%', padding: '1rem', borderRadius: '16px', border: 'none',
-                background: '#1E293B', color: 'white', fontWeight: 800, cursor: 'pointer',
-                marginTop: '1.5rem', transition: 'all 0.2s'
+                width: '100%', padding: '0.75rem', borderRadius: '10px', border: 'none',
+                background: '#1E293B', color: 'white', fontWeight: 700, cursor: 'pointer',
+                marginTop: '1rem', transition: 'all 0.2s',
+                fontSize: '0.8rem'
               }}
             >
               Close
@@ -249,14 +245,13 @@ function TopNavbar({ onMenuClick }) {
 
   return (
     <nav className="top-nav">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-        <button className="icon-button mobile-only" onClick={onMenuClick} style={{ width: '40px', height: '40px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+      <div className="top-nav__left">
+        <button className="icon-button mobile-only" onClick={onMenuClick}>
           <FontAwesomeIcon icon={faBars} />
         </button>
       </div>
 
       <div className="top-nav__actions">
-        {/* NOTIFICATION HUB */}
         <div style={{ position: 'relative' }}>
             <button 
                 className="icon-button" 
@@ -279,20 +274,20 @@ function TopNavbar({ onMenuClick }) {
             {showNotifications && (
                 <div className="notification-dropdown animate-fade-in" style={{ 
                   position: 'absolute', top: '120%', right: '0',
-                  width: '380px', borderRadius: '24px', padding: '0', overflow: 'hidden', border: 'none', 
+                  width: '360px', borderRadius: '16px', padding: '0', overflow: 'hidden', border: 'none', 
                   boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)',
                   zIndex: 1001, background: 'white'
                 }}>
-                    <div className="dropdown-header" style={{ padding: '1.25rem 1.5rem', background: '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <span style={{ fontSize: '1rem', fontWeight: 900, color: '#0F172A' }}>Activity Hub</span>
-                          {unreadCount > 0 && <span style={{ background: '#4169E1', color: 'white', fontSize: '0.65rem', fontWeight: 900, padding: '2px 8px', borderRadius: '999px' }}>{unreadCount} NEW</span>}
+                    <div className="dropdown-header" style={{ padding: '0.875rem 1rem', background: '#FFFFFF', borderBottom: '1px solid #F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0F172A' }}>Notifications</span>
+                          {unreadCount > 0 && <span style={{ background: '#4169E1', color: 'white', fontSize: '0.6rem', fontWeight: 800, padding: '2px 6px', borderRadius: '999px' }}>{unreadCount}</span>}
                         </div>
-                        <button onClick={clearNotifications} style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4169E1', background: 'none', border: 'none', cursor: 'pointer' }}>
+                        <button onClick={clearNotifications} style={{ fontSize: '0.7rem', fontWeight: 700, color: '#4169E1', background: 'none', border: 'none', cursor: 'pointer' }}>
                             Mark all read
                         </button>
                     </div>
-                    <div className="notification-list" style={{ maxHeight: '420px', overflowY: 'auto', padding: '0.5rem' }}>
+                    <div className="notification-list" style={{ maxHeight: '350px', overflowY: 'auto', padding: '0.375rem' }}>
                         {notifications.length > 0 ? notifications.map(n => {
                             const colors = getNotifColors(n.type);
                             const isRead = readIds.includes(n.id);
@@ -301,60 +296,66 @@ function TopNavbar({ onMenuClick }) {
                                 key={n.id} 
                                 className="notification-item" 
                                 onClick={() => handleNotifClick(n)}
+                                onMouseEnter={(e) => {
+                                  e.currentTarget.style.background = isRead ? '#F8FAFC' : 'rgba(65, 105, 225, 0.1)';
+                                  e.currentTarget.style.transform = 'translateX(2px)';
+                                }}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.style.background = isRead ? 'transparent' : 'rgba(65, 105, 225, 0.05)';
+                                  e.currentTarget.style.transform = 'translateX(0)';
+                                }}
                                 style={{ 
-                                  padding: '1.25rem 1rem', borderRadius: '16px', margin: '4px', display: 'flex', gap: '12px', transition: 'all 0.2s', cursor: 'pointer',
-                                  background: isRead ? 'transparent' : 'rgba(65, 105, 225, 0.08)',
-                                  border: isRead ? '1px solid transparent' : '1px solid rgba(65, 105, 225, 0.15)'
+                                  padding: '0.625rem 0.75rem', borderRadius: '10px', margin: '2px', display: 'flex', gap: '10px', transition: 'all 0.2s ease', cursor: 'pointer',
+                                  background: isRead ? 'transparent' : 'rgba(65, 105, 225, 0.05)',
+                                  border: isRead ? 'none' : '1px solid rgba(65, 105, 225, 0.1)'
                                 }}
                               >
                                   <div style={{ 
-                                    width: '42px', height: '42px', borderRadius: '12px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.1rem',
+                                    width: '32px', height: '32px', borderRadius: '8px', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem',
                                     background: colors.bg, color: colors.text,
                                     position: 'relative'
                                   }}>
                                       <FontAwesomeIcon icon={getNotifIcon(n.type)} />
                                       {!isRead && (
-                                        <span style={{ position: 'absolute', top: '-2px', right: '-2px', width: '8px', height: '8px', background: '#4169E1', borderRadius: '50%', border: '2px solid white' }}></span>
+                                        <span style={{ position: 'absolute', top: '-2px', right: '-2px', width: '7px', height: '7px', background: '#4169E1', borderRadius: '50%', border: '1.5px solid white' }}></span>
                                       )}
                                   </div>
                                   <div style={{ flex: 1, minWidth: 0 }}>
-                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2px' }}>
-                                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                            <span style={{ fontSize: '0.85rem', fontWeight: isRead ? 700 : 900, color: isRead ? '#475569' : '#0F172A', display: 'block' }}>{n.title}</span>
-                                            {!isRead && <span style={{ background: '#4169E1', color: 'white', fontSize: '0.5rem', fontWeight: 900, padding: '1px 4px', borderRadius: '4px' }}>NEW</span>}
-                                          </div>
-                                          <span style={{ fontSize: '0.6rem', fontWeight: 700, color: '#94A3B8' }}>{n.time}</span>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1px' }}>
+                                          <span style={{ fontSize: '0.75rem', fontWeight: isRead ? 600 : 800, color: isRead ? '#64748B' : '#0F172A' }}>{n.title}</span>
+                                          <span style={{ fontSize: '0.6rem', fontWeight: 600, color: '#94A3B8', flexShrink: 0 }}>{n.time}</span>
                                       </div>
-                                      <p style={{ margin: 0, fontSize: '0.8rem', color: isRead ? '#94A3B8' : '#64748B', lineHeight: 1.4, fontWeight: isRead ? 500 : 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.message}</p>
+                                      <p style={{ margin: 0, fontSize: '0.7rem', color: isRead ? '#94A3B8' : '#64748B', lineHeight: 1.3, fontWeight: isRead ? 400 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.message}</p>
                                   </div>
                               </div>
                             );
                         }) : (
-                          <div style={{ padding: '3rem 1rem', textAlign: 'center' }}>
-                            <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700, color: '#94A3B8' }}>No recent activity</p>
+                          <div style={{ padding: '2rem 1rem', textAlign: 'center' }}>
+                            <p style={{ margin: 0, fontSize: '0.8rem', fontWeight: 600, color: '#94A3B8' }}>No recent activity</p>
                           </div>
                         )}
                     </div>
-                    <div style={{ padding: '1rem', textAlign: 'center', background: '#F8FAFC', borderTop: '1px solid #F1F5F9' }}>
+                    <div style={{ padding: '0.75rem', textAlign: 'center', background: '#F8FAFC', borderTop: '1px solid #F1F5F9' }}>
                       <button 
                         onClick={(e) => { 
                           e.stopPropagation();
                           setShowNotifications(false);
                           navigate('/notifications'); 
                         }}
-                        style={{ background: 'none', border: 'none', fontSize: '0.8rem', fontWeight: 800, color: '#4169E1', cursor: 'pointer' }}
+                        style={{ background: 'none', border: 'none', fontSize: '0.75rem', fontWeight: 700, color: '#4169E1', cursor: 'pointer' }}
                       >
-                        Show all notifications
+                        View all
                       </button>
                     </div>
                 </div>
             )}
         </div>
         
-        {/* PROFILE */}
         <div style={{ position: 'relative' }}>
             <div className="user-profile" onClick={() => { setShowProfileMenu(!showProfileMenu); setShowNotifications(false); }}>
-                <div className="user-profile__avatar">{adminName.substring(0, 2).toUpperCase()}</div>
+                <div className="user-profile__avatar" style={{ background: 'linear-gradient(135deg, #4169E1, #6366F1)' }}>
+                  <FontAwesomeIcon icon={faHeartPulse} style={{ fontSize: '0.875rem' }} />
+                </div>
                 <div className="user-profile__info hide-on-mobile">
                     <p className="admin-name">{adminName}</p>
                     <p className="admin-id">{adminId}</p>

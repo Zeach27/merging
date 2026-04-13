@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import axios from "axios";
 import { 
   faUser,
   faLock,
@@ -12,13 +13,14 @@ import {
 
 export default function Login() {
   const [username, setUsername] = useState("");
-  const [password, setLock] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [focusField, setFocusField] = useState(null);
   const [isMobile, setIsMobile] = useState(
     typeof window !== "undefined" ? window.innerWidth <= 1040 : false
   );
+  const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -27,15 +29,34 @@ export default function Login() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (username === "admin" && password === "admin123") {
-      localStorage.setItem("isAuthenticated", "true");
-      localStorage.setItem("adminId", "BHW-2026-SA-001");
-      localStorage.setItem("adminName", "Super Administrator");
-      navigate("/");
-    } else {
-      setError("Authorization failed. Please verify your credentials.");
+    setError("");
+    setIsLoading(true);
+
+    try {
+      const response = await axios.post("http://localhost:5000/api/auth/login", {
+        username,
+        password
+      });
+
+      if (response.data.success) {
+        const { admin } = response.data;
+        localStorage.setItem("isAuthenticated", "true");
+        localStorage.setItem("adminId", admin.id);
+        localStorage.setItem("adminName", admin.fullName);
+        localStorage.setItem("adminEmail", admin.email);
+        localStorage.setItem("adminPosition", admin.position);
+        navigate("/");
+      }
+    } catch (err) {
+      if (err.response && err.response.data) {
+        setError(err.response.data.message || "Login failed");
+      } else {
+        setError("Connection error. Please try again.");
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -320,7 +341,7 @@ export default function Login() {
                   required
                   onFocus={() => setFocusField("password")}
                   onBlur={() => setFocusField(null)}
-                  onChange={(e) => setLock(e.target.value)}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
                 <FontAwesomeIcon icon={faLock} style={styles.icon(focusField === "password")} />
                 <button 
@@ -335,7 +356,7 @@ export default function Login() {
             </div>
 
             <button type="submit" style={styles.submit}>
-              SIGN IN
+              Login
             </button>
 
           </form>

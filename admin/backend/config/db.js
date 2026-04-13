@@ -2,10 +2,11 @@ const mongoose = require("mongoose");
 
 const connectDB = async () => {
   try {
-    await mongoose.connect("mongodb://127.0.0.1:27017/Chesms");
-    console.log("MongoDB Connected to 'Chesms'");
+    const mongoUri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/CHESMS_System";
+    await mongoose.connect(mongoUri);
+    console.log("MongoDB Connected to 'CHESMS_System'");
   } catch (error) {
-    console.error(error);
+    console.error("MongoDB Connection Error:", error.message);
     process.exit(1);
   }
 };

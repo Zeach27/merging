@@ -167,7 +167,7 @@ export default function Attendance() {
   const headerActions = (
     <div className="responsive-actions">
         <button className="button button--secondary" onClick={() => setIsScannerOpen(true)} style={{ background: '#0F172A', color: 'white', border: 'none' }}>
-            <FontAwesomeIcon icon={faQrcode} /> OPEN SCANNER
+            <FontAwesomeIcon icon={faQrcode} /> Scanner
         </button>
         <button className="button button--primary" onClick={() => { setScannedPatient(null); setIsModalOpen(true); }}>
             <FontAwesomeIcon icon={faPlus} /> Type Name

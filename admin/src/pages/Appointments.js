@@ -349,21 +349,22 @@ export default function Appointments() {
       {/* TIMELINE (Keep existing) */}
       {selectedPerson && (
         <div className="modal-overlay" style={{ zIndex: 2500 }}>
-          <div className="glass-sheet animate-fade-in" style={{ width: '95%', maxWidth: '1100px', height: '80vh', padding: 0, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ background: '#0F172A', padding: '2rem', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}><FontAwesomeIcon icon={faUserCircle} size="2x" color="#4169E1" /> <div><h2 style={{ fontSize: '1.5rem', fontWeight: 900, margin: 0 }}>{selectedPerson.name}</h2><p style={{ margin: 0, opacity: 0.6, fontSize: '0.8rem' }}>Resident Health History</p></div></div>
-                <button onClick={() => setSelectedPerson(null)} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}><FontAwesomeIcon icon={faTimes} size="xl" /></button>
+          <div className="glass-sheet animate-fade-in" style={{ width: '95%', maxWidth: '900px', height: '70vh', padding: 0, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ background: '#0F172A', padding: '1.25rem 1.5rem', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><FontAwesomeIcon icon={faUserCircle} color="#4169E1" style={{ fontSize: '1.25rem' }} /> <div><h2 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>{selectedPerson.name}</h2><p style={{ margin: 0, opacity: 0.6, fontSize: '0.7rem' }}>Health History</p></div></div>
+                <button onClick={() => setSelectedPerson(null)} style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer' }}><FontAwesomeIcon icon={faTimes} /></button>
             </div>
-            <div style={{ flex: 1, padding: '2.5rem', overflowY: 'auto', background: '#F8FAFC' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem' }}>
+            <div style={{ flex: 1, padding: '1.5rem', overflowY: 'auto', background: '#F8FAFC' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.75rem' }}>
                     {history.map((item) => {
                         const styles = getTypeStyles(item.scheduleType);
                         return (
-                            <div key={item._id} className="glass-sheet" style={{ borderLeft: `5px solid ${item.status === 'Completed' ? '#10B981' : styles.color}`, padding: '1.2rem' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}><span style={{ padding: '4px 10px', borderRadius: '8px', background: styles.bg, color: styles.color, fontSize: '0.65rem', fontWeight: 900 }}>{item.scheduleType.toUpperCase()}</span><span style={{ fontSize: '0.7rem', fontWeight: 800 }}>{item.status}</span></div>
-                                <h4 style={{ margin: '0 0 5px 0', fontSize: '1rem' }}>{item.service}</h4>
-                                <div style={{ color: '#64748B', fontSize: '0.8rem', fontWeight: 700 }}>{new Date(item.date).toLocaleDateString()} • {item.timeSlot}</div>
-                                <button onClick={() => toggleStatus(item._id, item.status)} style={{ marginTop: '1rem', width: '100%', padding: '10px', borderRadius: '10px', border: 'none', background: '#EEF2FF', color: '#4169E1', fontSize: '0.75rem', fontWeight: 900, cursor: 'pointer' }}>{item.status === 'Completed' ? 'REVERT' : 'MARK AS DONE'}</button>
+                            <div key={item._id} className="glass-sheet" style={{ borderLeft: `4px solid ${styles.color}`, padding: '0.875rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                    <span style={{ padding: '3px 8px', borderRadius: '6px', background: styles.bg, color: styles.color, fontSize: '0.6rem', fontWeight: 800 }}>{item.scheduleType}</span>
+                                </div>
+                                <h4 style={{ margin: '0 0 4px 0', fontSize: '0.85rem', fontWeight: 800 }}>{item.service}</h4>
+                                <div style={{ color: '#64748B', fontSize: '0.7rem', fontWeight: 600 }}>{new Date(item.date).toLocaleDateString()} • {item.timeSlot}</div>
                             </div>
                         );
                     })}
