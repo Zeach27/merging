@@ -16,7 +16,7 @@ export default function PrescriptionForm({ patientId, onClose, onSuccess, onSave
 
   const frequencies = ['Once a day', 'Twice a day', '3x a day', 'Every 6 hours', 'Every 8 hours', 'As needed']
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     
     if (!formData.medicine || !formData.dosage || !formData.duration) {
@@ -25,7 +25,7 @@ export default function PrescriptionForm({ patientId, onClose, onSuccess, onSave
     }
     
     if (onSave) {
-      onSave(formData)
+      await onSave(formData)
     }
     alert('Prescription saved successfully!')
     onSuccess && onSuccess()

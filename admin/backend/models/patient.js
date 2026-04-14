@@ -30,6 +30,20 @@ const MedicationSchema = new mongoose.Schema({
     status: { type: String, enum: ['Active', 'Discontinued'], default: 'Active' }
 }, { _id: true });
 
+const PrenatalVisitSchema = new mongoose.Schema({
+    date: Date,
+    week: String,
+    staff: String,
+    notes: String
+}, { _id: true });
+
+const MedicationLogSchema = new mongoose.Schema({
+    date: Date,
+    medicine: String,
+    taken: { type: Boolean, default: true },
+    remarks: String
+}, { _id: true });
+
 const PatientSchema = new mongoose.Schema({
     patientId: { type: String, unique: true },
     name: { type: String, required: true },
@@ -57,6 +71,29 @@ const PatientSchema = new mongoose.Schema({
     allergies: [AllergySchema],
     surgeries: [SurgerySchema],
     medications: [MedicationSchema],
+    prenatalData: {
+        gestationalWeek: Number,
+        trimester: { type: String, enum: ['1st Trimester', '2nd Trimester', '3rd Trimester'] },
+        dueDate: Date,
+        riskLevel: { type: String, enum: ['Low Risk', 'Moderate Risk', 'High Risk'], default: 'Low Risk' },
+        babyInsight: String,
+        progressPercent: Number,
+        nextVisitDate: Date,
+        nextVisitTime: String,
+        nextVisitLocation: String,
+        visitHistory: [PrenatalVisitSchema]
+    },
+    tbDotsData: {
+        treatmentStartDate: Date,
+        treatmentPhase: { type: String, enum: ['Intensive', 'Continuation'], default: 'Intensive' },
+        regimen: String,
+        adherencePercent: Number,
+        nextVisitDate: Date,
+        nextVisitTime: String,
+        nextVisitLocation: String,
+        visitHistory: [PrenatalVisitSchema],
+        medicationLogs: [MedicationLogSchema]
+    },
     status: { type: String, enum: ['Active', 'Inactive', 'Transferred', 'Deceased'], default: 'Active' }
 }, { timestamps: true });
 

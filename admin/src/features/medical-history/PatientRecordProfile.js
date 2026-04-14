@@ -77,32 +77,32 @@ export default function PatientRecordProfile({
     setShowForms({ ...showForms, [formType]: false })
   }
 
-  const handleConsultationSave = (data) => {
+  const handleConsultationSave = async (data) => {
     if (onAddConsultationSave) {
-      onAddConsultationSave(patientId, data)
+      await onAddConsultationSave(patientId, data)
     }
     if (onConsultationSaved) {
       onConsultationSaved()
     }
   }
 
-  const handlePrescriptionSave = (data) => {
+  const handlePrescriptionSave = async (data) => {
     if (onAddPrescription) {
-      onAddPrescription(patientId, data)
+      await onAddPrescription(patientId, data)
     }
     handleFormSubmit('prescription')
   }
 
-  const handleLabResultSave = (data) => {
+  const handleLabResultSave = async (data) => {
     if (onAddLabResult) {
-      onAddLabResult(patientId, data)
+      await onAddLabResult(patientId, data)
     }
     handleFormSubmit('labResult')
   }
 
-  const handleImmunizationSave = (data) => {
+  const handleImmunizationSave = async (data) => {
     if (onAddImmunization) {
-      onAddImmunization(patientId, data)
+      await onAddImmunization(patientId, data)
     }
     handleFormSubmit('immunization')
   }

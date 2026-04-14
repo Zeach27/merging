@@ -20,8 +20,33 @@ import {
 import PatientRecordProfile from "../features/medical-history/PatientRecordProfile"
 import axios from "axios"
 
-const API_URL = "http://localhost:5000/api/residents"
-const MEDICAL_RECORDS_API = "http://localhost:5000/api/medical-records"
+const API_BASE = "http://localhost:5000/api"
+const RESIDENTS_API = `${API_BASE}/residents`
+const RECORDS_API = `${API_BASE}/records`
+
+const formatResidentName = (resident) => [resident.firstName, resident.middleName, resident.lastName, resident.suffix].filter(Boolean).join(' ').trim()
+const getInitials = (value) => (value || '')
+  .split(' ')
+  .filter(Boolean)
+  .slice(0, 2)
+  .map(part => part[0])
+  .join('')
+  .toUpperCase() || 'MR'
+
+const normalizeEntries = (entries, prefix) => (Array.isArray(entries) ? entries : []).map((entry, index) => ({
+  ...entry,
+  id: entry.id || entry._id || `${prefix}-${index}`
+}))
+
+const normalizeRecord = (record) => ({
+  ...record,
+  patientAvatar: record.patientAvatar || getInitials(record.patientName || record.patientId),
+  consultations: normalizeEntries(record.consultations, 'CON'),
+  prescriptions: normalizeEntries(record.prescriptions, 'PRE'),
+  labResults: normalizeEntries(record.labResults, 'LAB'),
+  immunizations: normalizeEntries(record.immunizations, 'IMM'),
+  referrals: normalizeEntries(record.referrals, 'REF')
+})
 
 const mockMedicalRecords = [
   {
@@ -206,13 +231,13 @@ export default function MedicalHistoryPage() {
   const fetchMedicalRecords = useCallback(async () => {
     setLoading(true)
     try {
-      const response = await axios.get(MEDICAL_RECORDS_API)
+      const response = await axios.get(RECORDS_API)
       if (response.data && Array.isArray(response.data)) {
-        setRecords(response.data)
+        setRecords(response.data.map(normalizeRecord))
       }
     } catch (error) {
       console.log("Using mock data - API not available")
-      setRecords(mockMedicalRecords)
+      setRecords(mockMedicalRecords.map(normalizeRecord))
     } finally {
       setLoading(false)
     }
@@ -257,6 +282,7 @@ export default function MedicalHistoryPage() {
     const newPatient = {
       ...patient,
       patientId: patient.patientId || `PT-${String(Date.now()).slice(-6)}`,
+      patientAvatar: patient.patientAvatar || getInitials(patient.patientName || patient.patientId),
       consultations: patient.consultations || [],
       prescriptions: patient.prescriptions || [],
       labResults: patient.labResults || [],
@@ -264,9 +290,11 @@ export default function MedicalHistoryPage() {
       referrals: patient.referrals || [],
       lastVisit: patient.lastVisit || new Date().toISOString().split('T')[0]
     }
-    setRecords(prev => [newPatient, ...prev])
-    return newPatient.patientId
-  }, [])
+    return axios.post(RECORDS_API + "/add", newPatient).then(async (response) => {
+      await fetchMedicalRecords()
+      return response.data.patientId || newPatient.patientId
+    })
+  }, [fetchMedicalRecords])
 
   const updatePatientRecord = useCallback((patientId, updates) => {
     setRecords(prev => prev.map(r => 
@@ -274,86 +302,40 @@ export default function MedicalHistoryPage() {
     ))
   }, [])
 
-  const addConsultationToRecord = useCallback((patientId, consultation) => {
-    setRecords(prev => prev.map(r =>
-      r.patientId === patientId
-        ? {
-            ...r,
-            lastVisit: consultation.date,
-            consultations: [
-              { ...consultation, id: `CON-${Date.now()}` },
-              ...(r.consultations || [])
-            ]
-          }
-        : r
-    ))
-  }, [])
+  const addConsultationToRecord = useCallback(async (patientId, consultation) => {
+    await axios.post(`${RECORDS_API}/${patientId}/consultations`, consultation)
+    await fetchMedicalRecords()
+  }, [fetchMedicalRecords])
 
-  const addPrescriptionToRecord = useCallback((patientId, prescription) => {
-    setRecords(prev => prev.map(r =>
-      r.patientId === patientId
-        ? {
-            ...r,
-            prescriptions: [
-              { ...prescription, id: `PRE-${Date.now()}` },
-              ...(r.prescriptions || [])
-            ]
-          }
-        : r
-    ))
-  }, [])
+  const addPrescriptionToRecord = useCallback(async (patientId, prescription) => {
+    await axios.post(`${RECORDS_API}/${patientId}/prescriptions`, prescription)
+    await fetchMedicalRecords()
+  }, [fetchMedicalRecords])
 
-  const addLabResultToRecord = useCallback((patientId, result) => {
-    setRecords(prev => prev.map(r =>
-      r.patientId === patientId
-        ? {
-            ...r,
-            labResults: [
-              { ...result, id: `LAB-${Date.now()}` },
-              ...(r.labResults || [])
-            ]
-          }
-        : r
-    ))
-  }, [])
+  const addLabResultToRecord = useCallback(async (patientId, result) => {
+    await axios.post(`${RECORDS_API}/${patientId}/lab-results`, result)
+    await fetchMedicalRecords()
+  }, [fetchMedicalRecords])
 
-  const addImmunizationToRecord = useCallback((patientId, immunization) => {
-    setRecords(prev => prev.map(r =>
-      r.patientId === patientId
-        ? {
-            ...r,
-            immunizations: [
-              { ...immunization, id: `IMM-${Date.now()}` },
-              ...(r.immunizations || [])
-            ]
-          }
-        : r
-    ))
-  }, [])
+  const addImmunizationToRecord = useCallback(async (patientId, immunization) => {
+    await axios.post(`${RECORDS_API}/${patientId}/immunizations`, immunization)
+    await fetchMedicalRecords()
+  }, [fetchMedicalRecords])
 
-  const deletePrescriptionFromRecord = useCallback((patientId, id) => {
-    setRecords(prev => prev.map(r =>
-      r.patientId === patientId
-        ? { ...r, prescriptions: (r.prescriptions || []).filter(p => p.id !== id) }
-        : r
-    ))
-  }, [])
+  const deletePrescriptionFromRecord = useCallback(async (patientId, id) => {
+    await axios.delete(`${RECORDS_API}/${patientId}/prescriptions/${id}`)
+    await fetchMedicalRecords()
+  }, [fetchMedicalRecords])
 
-  const deleteLabResultFromRecord = useCallback((patientId, id) => {
-    setRecords(prev => prev.map(r =>
-      r.patientId === patientId
-        ? { ...r, labResults: (r.labResults || []).filter(l => l.id !== id) }
-        : r
-    ))
-  }, [])
+  const deleteLabResultFromRecord = useCallback(async (patientId, id) => {
+    await axios.delete(`${RECORDS_API}/${patientId}/lab-results/${id}`)
+    await fetchMedicalRecords()
+  }, [fetchMedicalRecords])
 
-  const deleteImmunizationFromRecord = useCallback((patientId, id) => {
-    setRecords(prev => prev.map(r =>
-      r.patientId === patientId
-        ? { ...r, immunizations: (r.immunizations || []).filter(i => i.id !== id) }
-        : r
-    ))
-  }, [])
+  const deleteImmunizationFromRecord = useCallback(async (patientId, id) => {
+    await axios.delete(`${RECORDS_API}/${patientId}/immunizations/${id}`)
+    await fetchMedicalRecords()
+  }, [fetchMedicalRecords])
 
   const handleViewRecord = (patientId) => {
     setSelectedPatientId(patientId)
@@ -383,7 +365,7 @@ export default function MedicalHistoryPage() {
     setShowPatientSelector(true)
     setLoadingResidents(true)
     try {
-      const response = await axios.get(API_URL)
+      const response = await axios.get(RESIDENTS_API)
       setCensusResidents(response.data)
     } catch (error) {
       console.error("Error fetching residents:", error)
@@ -391,16 +373,19 @@ export default function MedicalHistoryPage() {
     setLoadingResidents(false)
   }
 
-  const handleSelectResident = (resident) => {
-    const existingRecord = records.find(r => r.patientId === resident._id)
+  const handleSelectResident = async (resident) => {
+    const residentRecordId = resident.residentId || resident._id
+    const existingRecord = records.find(r => r.patientId === residentRecordId || r.patientId === resident._id)
     if (existingRecord) {
-      setSelectedPatientId(resident._id)
+      setSelectedPatientId(existingRecord.patientId)
       setShowPatientSelector(false)
       return
     }
     
-    const newPatient = addPatient({
-      patientName: `${resident.firstName} ${resident.middleName ? resident.middleName + ' ' : ''}${resident.lastName} ${resident.suffix || ''}`.trim(),
+    const newPatientId = await addPatient({
+      patientId: residentRecordId,
+      patientName: formatResidentName(resident),
+      patientAvatar: getInitials(formatResidentName(resident)),
       age: resident.age,
       sex: resident.gender,
       bloodType: '',
@@ -411,7 +396,7 @@ export default function MedicalHistoryPage() {
       allergies: ''
     })
     
-    setSelectedPatientId(newPatient)
+    setSelectedPatientId(newPatientId)
     setShowPatientSelector(false)
   }
 

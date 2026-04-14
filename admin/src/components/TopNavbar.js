@@ -81,8 +81,8 @@ function TopNavbar({ onMenuClick }) {
       const newResidents = resRes.data.filter(r => new Date(r.createdAt) > yesterday).map(r => ({
           id: `res-${r._id}`,
           title: "New Resident",
-          message: `${r.fullName} joined`,
-          description: `A new resident from Purok ${r.purok} has registered an account. Household No: ${r.householdNo}`,
+          message: `${[r.firstName, r.middleName, r.lastName].filter(Boolean).join(' ')} joined`,
+          description: `A new resident from Purok ${r.purok || 'N/A'} has registered an account. Household ID: ${r.householdId || 'N/A'}`,
           time: "Recent",
           fullDate: new Date(r.createdAt).toLocaleString(),
           type: 'resident',
@@ -93,8 +93,8 @@ function TopNavbar({ onMenuClick }) {
       const newRecords = recRes.data.slice(0, 5).map(r => ({
           id: `rec-${r._id}`,
           title: "Checkup Logged",
-          message: `For ${r.patient?.name || 'Patient'}`,
-          description: `Diagnosis: ${r.diagnosis}. Attending Physician: ${r.physician || 'Staff'}.`,
+          message: `For ${r.patientName || r.patientId || 'Patient'}`,
+          description: `Latest note: ${r.consultations?.[0]?.diagnosis || r.consultations?.[0]?.chiefComplaint || r.knownConditions || 'Record updated.'}`,
           time: "Recently",
           fullDate: new Date(r.createdAt || r.date).toLocaleString(),
           type: 'record',

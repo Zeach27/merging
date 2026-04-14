@@ -39,6 +39,26 @@ exports.addPatient = async (req, res) => {
             patientData.lastVisit = new Date(patientData.lastVisit);
         }
         
+        // Convert prenatal data dates
+        if (patientData.prenatalData) {
+            if (patientData.prenatalData.dueDate && typeof patientData.prenatalData.dueDate === 'string') {
+                patientData.prenatalData.dueDate = new Date(patientData.prenatalData.dueDate);
+            }
+            if (patientData.prenatalData.nextVisitDate && typeof patientData.prenatalData.nextVisitDate === 'string') {
+                patientData.prenatalData.nextVisitDate = new Date(patientData.prenatalData.nextVisitDate);
+            }
+        }
+        
+        // Convert TB DOTS data dates
+        if (patientData.tbDotsData) {
+            if (patientData.tbDotsData.treatmentStartDate && typeof patientData.tbDotsData.treatmentStartDate === 'string') {
+                patientData.tbDotsData.treatmentStartDate = new Date(patientData.tbDotsData.treatmentStartDate);
+            }
+            if (patientData.tbDotsData.nextVisitDate && typeof patientData.tbDotsData.nextVisitDate === 'string') {
+                patientData.tbDotsData.nextVisitDate = new Date(patientData.tbDotsData.nextVisitDate);
+            }
+        }
+        
         if (patientData.age && typeof patientData.age === 'string') {
             patientData.age = parseInt(patientData.age, 10);
         }
@@ -70,6 +90,26 @@ exports.updatePatient = async (req, res) => {
         const patientData = { ...req.body };
         if (patientData.birthdate && typeof patientData.birthdate === 'string') {
             patientData.birthdate = new Date(patientData.birthdate);
+        }
+        
+        // Convert prenatal data dates
+        if (patientData.prenatalData) {
+            if (patientData.prenatalData.dueDate && typeof patientData.prenatalData.dueDate === 'string') {
+                patientData.prenatalData.dueDate = new Date(patientData.prenatalData.dueDate);
+            }
+            if (patientData.prenatalData.nextVisitDate && typeof patientData.prenatalData.nextVisitDate === 'string') {
+                patientData.prenatalData.nextVisitDate = new Date(patientData.prenatalData.nextVisitDate);
+            }
+        }
+        
+        // Convert TB DOTS data dates
+        if (patientData.tbDotsData) {
+            if (patientData.tbDotsData.treatmentStartDate && typeof patientData.tbDotsData.treatmentStartDate === 'string') {
+                patientData.tbDotsData.treatmentStartDate = new Date(patientData.tbDotsData.treatmentStartDate);
+            }
+            if (patientData.tbDotsData.nextVisitDate && typeof patientData.tbDotsData.nextVisitDate === 'string') {
+                patientData.tbDotsData.nextVisitDate = new Date(patientData.tbDotsData.nextVisitDate);
+            }
         }
         
         const updatedPatient = await Patient.findByIdAndUpdate(

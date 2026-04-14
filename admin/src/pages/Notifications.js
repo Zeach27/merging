@@ -76,8 +76,8 @@ export default function Notifications() {
       const residents = resRes.data.map(r => ({
           id: `res-${r._id}`,
           title: "Resident Registration",
-          message: `${r.fullName} joined the platform`,
-          description: `A new resident from Purok ${r.purok} has successfully registered. Household No: ${r.householdNo}. Email: ${r.email}`,
+          message: `${[r.firstName, r.middleName, r.lastName].filter(Boolean).join(' ')} joined the platform`,
+          description: `A new resident from Purok ${r.purok || 'N/A'} has successfully registered. Household ID: ${r.householdId || 'N/A'}. Email: ${r.email || 'N/A'}`,
           date: new Date(r.createdAt).toLocaleDateString(),
           fullDate: new Date(r.createdAt).toLocaleString(),
           time: new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -89,8 +89,8 @@ export default function Notifications() {
       const records = recRes.data.map(r => ({
           id: `rec-${r._id}`,
           title: "Clinical Record Logged",
-          message: `Checkup completed for ${r.patient?.name || 'Patient'}`,
-          description: `Diagnosis: ${r.diagnosis}. Treatment: ${r.treatment || 'Standard care'}. Attending: ${r.physician || 'Health Staff'}.`,
+          message: `Checkup completed for ${r.patientName || r.patientId || 'Patient'}`,
+          description: `Latest note: ${r.consultations?.[0]?.diagnosis || r.consultations?.[0]?.chiefComplaint || r.knownConditions || 'Standard care recorded.'}`,
           date: new Date(r.createdAt || r.date).toLocaleDateString(),
           fullDate: new Date(r.createdAt || r.date).toLocaleString(),
           time: new Date(r.createdAt || r.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),

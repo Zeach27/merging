@@ -18,10 +18,10 @@ export default function ConsultationForm({ patientId, onClose, onSuccess, onSave
   
   const [errors, setErrors] = useState({})
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (onSave) {
-      onSave(formData)
+      await onSave(formData)
     }
     alert('Consultation record saved successfully!')
     onSuccess && onSuccess()

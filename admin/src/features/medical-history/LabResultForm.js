@@ -14,7 +14,7 @@ export default function LabResultForm({ patientId, onClose, onSuccess, onSave })
     notes: ''
   })
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     
     if (!formData.testName || !formData.result || !formData.dateOfTest) {
@@ -23,7 +23,7 @@ export default function LabResultForm({ patientId, onClose, onSuccess, onSave })
     }
     
     if (onSave) {
-      onSave(formData)
+      await onSave(formData)
     }
     alert('Lab result saved successfully!')
     onSuccess && onSuccess()

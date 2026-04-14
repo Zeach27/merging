@@ -12,7 +12,7 @@ export default function ImmunizationForm({ patientId, onClose, onSuccess, onSave
     notes: ''
   })
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     
     if (!formData.vaccineName || !formData.dateGiven) {
@@ -21,7 +21,7 @@ export default function ImmunizationForm({ patientId, onClose, onSuccess, onSave
     }
     
     if (onSave) {
-      onSave(formData)
+      await onSave(formData)
     }
     alert('Immunization saved successfully!')
     onSuccess && onSuccess()

@@ -18,6 +18,10 @@ const ResidentSchema = new mongoose.Schema({
   monthlyIncome: String,
   contactNumber: String,
   email: String,
+  passwordHash: { type: String, select: false },
+  profileImage: String,
+  isMobileAccount: { type: Boolean, default: false },
+  streetAddress: String,
 
   // Government IDs
   sssNumber: String,

@@ -45,6 +45,7 @@ const PROGRAM_CATALOG = {
 const initialFormState = {
   patientId: "", 
   patientModel: "Patient",
+  patientName: "",
   programCategory: "General Services",
   scheduleType: "Routine", 
   service: "General Consultation", 
@@ -54,8 +55,7 @@ const initialFormState = {
   date: new Date().toISOString().split('T')[0], 
   timeSlot: "08:00 AM - 10:00 AM",
   notes: "",
-  autoGenerateProtocol: false,
-  sendSMS: true
+  autoGenerateProtocol: false
 };
 
 export default function Appointments() {
@@ -129,16 +129,30 @@ export default function Appointments() {
     if (!formData.patientId) return alert("Select a person first.");
     
     try {
+      const payloadBase = {
+        patient: formData.patientId,
+        patientModel: formData.patientModel || 'Patient',
+        patientName: formData.patientName,
+        category: formData.programCategory,
+        scheduleType: formData.scheduleType,
+        service: formData.service,
+        date: formData.date,
+        time: formData.timeSlot,
+        urgency: formData.urgency,
+        location: formData.location,
+        notes: formData.notes
+      };
+
       if (formData.autoGenerateProtocol) {
         setIsProtocolLoading(true);
         const plan = getProtocolPlan(formData.scheduleType, formData.date);
         for (let item of plan) {
             const d = new Date(formData.date); d.setDate(d.getDate() + item.days);
-            await axios.post(API_URL, { ...formData, patient: formData.patientId, service: item.service, date: d.toISOString().split('T')[0] });
+            await axios.post(API_URL, { ...payloadBase, service: item.service, focus: item.service, date: d.toISOString().split('T')[0] });
         }
         setIsProtocolLoading(false);
       } else {
-        await axios.post(API_URL, { ...formData, patient: formData.patientId });
+        await axios.post(API_URL, payloadBase);
       }
       
       fetchData();
@@ -216,7 +230,7 @@ export default function Appointments() {
               </tr>
             </thead>
             <tbody>
-              {schedules.sort((a,b)=>new Date(a.date)-new Date(b.date)).map((item) => {
+                        {schedules.sort((a,b)=>new Date(a.date)-new Date(b.date)).map((item) => {
                 const styles = getTypeStyles(item.scheduleType);
                 return (
                   <tr key={item._id} onClick={() => handlePersonClick(item.patient)} className="hover-reveal">
@@ -226,14 +240,14 @@ export default function Appointments() {
                         <div style={{ fontWeight: 900 }}>{item.patient?.name || item.patientName}</div>
                       </div>
                     </td>
-                    <td><span style={{ fontSize: '0.7rem', fontWeight: 800, color: styles.color }}>{item.programCategory || 'GENERAL'}</span></td>
+                    <td><span style={{ fontSize: '0.7rem', fontWeight: 800, color: styles.color }}>{item.category || 'GENERAL'}</span></td>
                     <td>
-                      <div style={{ fontWeight: 800, fontSize: '0.85rem' }}>{item.scheduleType}</div>
+                      <div style={{ fontWeight: 800, fontSize: '0.85rem' }}>{item.scheduleType || 'Scheduled Appointment'}</div>
                       <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 700 }}>{item.service}</div>
                     </td>
                     <td>
                       <div style={{ fontWeight: 800 }}>{new Date(item.date).toLocaleDateString()}</div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 700 }}>{item.timeSlot}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 700 }}>{item.time || item.timeSlot}</div>
                     </td>
                     <td style={{ textAlign: 'right', paddingRight: '2.5rem' }}><button className="icon-button"><FontAwesomeIcon icon={faChevronRight} /></button></td>
                   </tr>
@@ -267,7 +281,7 @@ export default function Appointments() {
                         <div className="search-popover">
                             {filteredDir.map(d => (
                                 <div key={d._id} className="search-row" onClick={() => {
-                                    setFormData({...formData, patientId: d._id, patientModel: d.type});
+                                  setFormData({...formData, patientId: d._id, patientModel: d.type, patientName: d.name});
                                     setSearchQuery(d.name);
                                     setTempProfile(d);
                                     setShowResults(false);

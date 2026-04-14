@@ -74,13 +74,106 @@ export default function Patients() {
     medicalHistory: [],
     allergies: [],
     surgeries: [],
-    medications: []
+    medications: [],
+    prenatalGestationalWeek: "",
+    prenatalTrimester: "2nd Trimester",
+    prenatalDueDate: "",
+    prenatalRiskLevel: "Low Risk",
+    prenatalProgressPercent: "",
+    prenatalBabyInsight: "",
+    prenatalNextVisitDate: "",
+    prenatalNextVisitTime: "",
+    prenatalNextVisitLocation: "",
+    tbTreatmentStartDate: "",
+    tbTreatmentPhase: "Intensive",
+    tbRegimen: "",
+    tbAdherencePercent: "",
+    tbNextVisitDate: "",
+    tbNextVisitTime: "",
+    tbNextVisitLocation: ""
   });
 
   const [newCondition, setNewCondition] = useState({ condition: "", diagnosedDate: "", notes: "", status: "Active" });
   const [newAllergy, setNewAllergy] = useState({ allergen: "", reaction: "", severity: "Moderate" });
   const [newSurgery, setNewSurgery] = useState({ procedure: "", date: "", hospital: "", notes: "" });
   const [newMedication, setNewMedication] = useState({ name: "", dosage: "", frequency: "", startDate: "", prescribedBy: "", status: "Active" });
+
+  const buildPayload = () => {
+    const prenatalWeek = formData.prenatalGestationalWeek ? Number(formData.prenatalGestationalWeek) : undefined;
+    const prenatalProgress = formData.prenatalProgressPercent
+      ? Number(formData.prenatalProgressPercent)
+      : (typeof prenatalWeek === "number" ? Math.round((prenatalWeek / 40) * 100) : undefined);
+
+    // Initialize visit history if category requires it
+    const prenatalVisitHistory = formData.category === 'Prenatal' ? 
+      [{
+        date: new Date(),
+        week: prenatalWeek?.toString() || 'Unknown',
+        staff: 'BHW',
+        notes: 'Initial prenatal visit'
+      }] : [];
+
+    const tbVisitHistory = formData.category === 'TB DOTS' ?
+      [{
+        date: new Date(),
+        week: 'TB DOTS',
+        staff: 'BHW',
+        notes: 'Initial TB DOTS visit'
+      }] : [];
+
+    return ({
+    patientId: formData.patientId,
+    name: formData.name.trim(),
+    birthdate: formData.birthdate || null,
+    age: formData.age ? Number(formData.age) : undefined,
+    gender: formData.gender,
+    civilStatus: formData.civilStatus,
+    address: formData.address.trim(),
+    barangay: formData.barangay.trim(),
+    purok: formData.purok.trim(),
+    contact: formData.contact.trim(),
+    bloodType: formData.bloodType,
+    category: formData.category,
+    bp: formData.bp.trim(),
+    bloodSugar: formData.bloodSugar.trim(),
+    weight: formData.weight.trim(),
+    height: formData.height.trim(),
+    lastVisit: formData.lastVisit || null,
+    status: formData.status,
+    emergencyContact: {
+      name: formData.emergencyContactName.trim(),
+      relation: formData.emergencyContactRelation.trim(),
+      phone: formData.emergencyContactPhone.trim()
+    },
+    medicalHistory: formData.medicalHistory,
+    allergies: formData.allergies,
+    surgeries: formData.surgeries,
+    medications: formData.medications
+      ,
+    prenatalData: {
+      gestationalWeek: prenatalWeek,
+      trimester: formData.prenatalTrimester,
+      dueDate: formData.prenatalDueDate || null,
+      riskLevel: formData.prenatalRiskLevel,
+      progressPercent: typeof prenatalProgress === "number" ? Math.max(0, Math.min(100, prenatalProgress)) : undefined,
+      babyInsight: formData.prenatalBabyInsight.trim(),
+      nextVisitDate: formData.prenatalNextVisitDate || null,
+      nextVisitTime: formData.prenatalNextVisitTime.trim(),
+      nextVisitLocation: formData.prenatalNextVisitLocation.trim(),
+      visitHistory: prenatalVisitHistory
+    },
+    tbDotsData: {
+      treatmentStartDate: formData.tbTreatmentStartDate || null,
+      treatmentPhase: formData.tbTreatmentPhase,
+      regimen: formData.tbRegimen.trim(),
+      adherencePercent: formData.tbAdherencePercent ? Number(formData.tbAdherencePercent) : undefined,
+      nextVisitDate: formData.tbNextVisitDate || null,
+      nextVisitTime: formData.tbNextVisitTime.trim(),
+      nextVisitLocation: formData.tbNextVisitLocation.trim(),
+      visitHistory: tbVisitHistory
+    }
+    });
+  };
 
   useEffect(() => {
     fetchPatients();
@@ -143,7 +236,23 @@ export default function Patients() {
       allergies: [],
       surgeries: [],
       medications: [],
-      lastVisit: ""
+      lastVisit: "",
+      prenatalGestationalWeek: "",
+      prenatalTrimester: "2nd Trimester",
+      prenatalDueDate: "",
+      prenatalRiskLevel: "Low Risk",
+      prenatalProgressPercent: "",
+      prenatalBabyInsight: "",
+      prenatalNextVisitDate: "",
+      prenatalNextVisitTime: "",
+      prenatalNextVisitLocation: "",
+      tbTreatmentStartDate: "",
+      tbTreatmentPhase: "Intensive",
+      tbRegimen: "",
+      tbAdherencePercent: "",
+      tbNextVisitDate: "",
+      tbNextVisitTime: "",
+      tbNextVisitLocation: ""
     });
     setNewCondition({ condition: "", diagnosedDate: "", notes: "", status: "Active" });
     setNewAllergy({ allergen: "", reaction: "", severity: "Moderate" });
@@ -186,7 +295,23 @@ export default function Patients() {
       medicalHistory: Array.isArray(patient.medicalHistory) ? patient.medicalHistory : [],
       allergies: Array.isArray(patient.allergies) ? patient.allergies : [],
       surgeries: Array.isArray(patient.surgeries) ? patient.surgeries : [],
-      medications: Array.isArray(patient.medications) ? patient.medications : []
+      medications: Array.isArray(patient.medications) ? patient.medications : [],
+      prenatalGestationalWeek: patient.prenatalData?.gestationalWeek ?? "",
+      prenatalTrimester: patient.prenatalData?.trimester || "2nd Trimester",
+      prenatalDueDate: patient.prenatalData?.dueDate ? new Date(patient.prenatalData.dueDate).toISOString().split('T')[0] : "",
+      prenatalRiskLevel: patient.prenatalData?.riskLevel || "Low Risk",
+      prenatalProgressPercent: patient.prenatalData?.progressPercent ?? "",
+      prenatalBabyInsight: patient.prenatalData?.babyInsight || "",
+      prenatalNextVisitDate: patient.prenatalData?.nextVisitDate ? new Date(patient.prenatalData.nextVisitDate).toISOString().split('T')[0] : "",
+      prenatalNextVisitTime: patient.prenatalData?.nextVisitTime || "",
+      prenatalNextVisitLocation: patient.prenatalData?.nextVisitLocation || "",
+      tbTreatmentStartDate: patient.tbDotsData?.treatmentStartDate ? new Date(patient.tbDotsData.treatmentStartDate).toISOString().split('T')[0] : "",
+      tbTreatmentPhase: patient.tbDotsData?.treatmentPhase || "Intensive",
+      tbRegimen: patient.tbDotsData?.regimen || "",
+      tbAdherencePercent: patient.tbDotsData?.adherencePercent ?? "",
+      tbNextVisitDate: patient.tbDotsData?.nextVisitDate ? new Date(patient.tbDotsData.nextVisitDate).toISOString().split('T')[0] : "",
+      tbNextVisitTime: patient.tbDotsData?.nextVisitTime || "",
+      tbNextVisitLocation: patient.tbDotsData?.nextVisitLocation || ""
     });
     setNewCondition({ condition: "", diagnosedDate: "", notes: "", status: "Active" });
     setNewAllergy({ allergen: "", reaction: "", severity: "Moderate" });
@@ -241,43 +366,38 @@ export default function Patients() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    // Format payload to match backend schema
-    const payload = {
-      patientId: formData.patientId,
-      name: formData.name,
-      birthdate: formData.birthdate || null,
-      age: formData.age,
-      gender: formData.gender,
-      civilStatus: formData.civilStatus,
-      address: formData.address,
-      barangay: formData.barangay,
-      purok: formData.purok,
-      contact: formData.contact,
-      category: formData.category,
-      bp: formData.bp,
-      bloodSugar: formData.bloodSugar,
-      weight: formData.weight,
-      height: formData.height,
-      lastVisit: formData.lastVisit || null,
-      bloodType: formData.bloodType,
-      status: formData.status,
-      emergencyContact: {
-        name: formData.emergencyContactName,
-        relation: formData.emergencyContactRelation,
-        phone: formData.emergencyContactPhone
-      },
-      medicalHistory: formData.medicalHistory,
-      allergies: formData.allergies,
-      surgeries: formData.surgeries,
-      medications: formData.medications
-    };
+
+    if (formData.category === "Prenatal") {
+      const missingPrenatal = [];
+      if (!formData.prenatalGestationalWeek) missingPrenatal.push("Gestational Week");
+      if (!formData.prenatalTrimester) missingPrenatal.push("Trimester");
+      if (!formData.prenatalDueDate) missingPrenatal.push("Due Date");
+      if (!formData.prenatalNextVisitDate) missingPrenatal.push("Next Visit Date");
+
+      if (missingPrenatal.length > 0) {
+        alert(`Please complete Prenatal fields: ${missingPrenatal.join(", ")}`);
+        return;
+      }
+    }
+
+    if (formData.category === "TB DOTS") {
+      const missingTb = [];
+      if (!formData.tbTreatmentStartDate) missingTb.push("Treatment Start Date");
+      if (!formData.tbTreatmentPhase) missingTb.push("Treatment Phase");
+      if (!formData.tbNextVisitDate) missingTb.push("Next Visit Date");
+
+      if (missingTb.length > 0) {
+        alert(`Please complete TB DOTS fields: ${missingTb.join(", ")}`);
+        return;
+      }
+    }
+
+    const payload = buildPayload();
 
     try {
       if (isEditing) {
         await axios.put(`${API_URL}/${currentPatientId}`, payload);
       } else {
-        console.log("Sending payload:", JSON.stringify(payload, null, 2));
         await axios.post(`${API_URL}/add`, payload);
       }
       fetchPatients();
@@ -623,6 +743,117 @@ const filteredPatients = patients.filter(p => {
                   <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>BLOOD PRESSURE (mmHg)</label>
                   <input name="bp" value={formData.bp} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="120/80" />
                 </div>
+
+                {formData.category === 'Prenatal' && (
+                  <>
+                    <div style={{ gridColumn: '1 / -1', marginTop: '0.75rem' }}>
+                      <h4 style={{ margin: 0, fontSize: '0.8rem', fontWeight: 800, color: '#B45309', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '10px', padding: '10px 12px' }}>
+                        Prenatal Tracking
+                      </h4>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>GESTATIONAL WEEK</label>
+                      <input type="number" min="1" max="42" name="prenatalGestationalWeek" value={formData.prenatalGestationalWeek} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="24" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>TRIMESTER</label>
+                      <select name="prenatalTrimester" value={formData.prenatalTrimester} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="1st Trimester">1st Trimester</option>
+                        <option value="2nd Trimester">2nd Trimester</option>
+                        <option value="3rd Trimester">3rd Trimester</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>DUE DATE</label>
+                      <input type="date" name="prenatalDueDate" value={formData.prenatalDueDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>RISK LEVEL</label>
+                      <select name="prenatalRiskLevel" value={formData.prenatalRiskLevel} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="Low Risk">Low Risk</option>
+                        <option value="Moderate Risk">Moderate Risk</option>
+                        <option value="High Risk">High Risk</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>PREGNANCY PROGRESS (%)</label>
+                      <input type="number" min="0" max="100" name="prenatalProgressPercent" value={formData.prenatalProgressPercent} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="50" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>NEXT VISIT DATE</label>
+                      <input type="date" name="prenatalNextVisitDate" value={formData.prenatalNextVisitDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>NEXT VISIT TIME</label>
+                      <input name="prenatalNextVisitTime" value={formData.prenatalNextVisitTime} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="9:00 AM" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>VISIT LOCATION</label>
+                      <input name="prenatalNextVisitLocation" value={formData.prenatalNextVisitLocation} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="Brgy. Health Center" />
+                    </div>
+
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>BABY INSIGHT / REMARKS</label>
+                      <textarea name="prenatalBabyInsight" value={formData.prenatalBabyInsight} onChange={handleInputChange} rows="3" style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600, resize: 'vertical' }} placeholder="Health advice or weekly baby insight" />
+                    </div>
+                  </>
+                )}
+
+                {formData.category === 'TB DOTS' && (
+                  <>
+                    <div style={{ gridColumn: '1 / -1', marginTop: '0.75rem' }}>
+                      <h4 style={{ margin: 0, fontSize: '0.8rem', fontWeight: 800, color: '#B91C1C', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '10px', padding: '10px 12px' }}>
+                        TB DOTS Tracking
+                      </h4>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>TREATMENT START DATE</label>
+                      <input type="date" name="tbTreatmentStartDate" value={formData.tbTreatmentStartDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>TREATMENT PHASE</label>
+                      <select name="tbTreatmentPhase" value={formData.tbTreatmentPhase} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="Intensive">Intensive</option>
+                        <option value="Continuation">Continuation</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>REGIMEN</label>
+                      <input name="tbRegimen" value={formData.tbRegimen} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="Daily / Alternate / Custom" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>MEDICATION ADHERENCE (%)</label>
+                      <input type="number" min="0" max="100" name="tbAdherencePercent" value={formData.tbAdherencePercent} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="85" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>NEXT VISIT DATE</label>
+                      <input type="date" name="tbNextVisitDate" value={formData.tbNextVisitDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>NEXT VISIT TIME</label>
+                      <input name="tbNextVisitTime" value={formData.tbNextVisitTime} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="10:00 AM" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>VISIT LOCATION</label>
+                      <input name="tbNextVisitLocation" value={formData.tbNextVisitLocation} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="Brgy. Health Center" />
+                    </div>
+                  </>
+                )}
 
                 <div>
                   <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>BLOOD SUGAR (mg/dL)</label>

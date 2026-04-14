@@ -24,8 +24,8 @@ export default function Announcements() {
   const [filterTab, setFilterTab] = useState("All"); 
   
   const [formData, setFormData] = useState({
-    title: "", content: "", category: "General", priority: "Medium",
-    date: "", startTime: "", location: "", target: "All Residents", isPinned: false
+        title: "", content: "", category: "General", priority: "Medium",
+    date: "", startTime: "", endTime: "", location: "", target: "All Residents", isPinned: false
   });
 
   useEffect(() => {
@@ -65,6 +65,7 @@ export default function Announcements() {
           priority: item.priority || "Medium",
           date: item.date || "",
           startTime: item.startTime || "",
+          endTime: item.endTime || "",
           location: item.location || "",
           target: item.target || "All Residents",
           isPinned: item.isPinned || false
@@ -80,21 +81,28 @@ export default function Announcements() {
           content: formData.content,
           category: formData.category,
           priority: formData.priority,
-          target: formData.target,
-          isPinned: formData.isPinned
+          author: formData.author || undefined
       } : {
           title: formData.title,
           description: formData.content,
           date: formData.date,
           startTime: formData.startTime,
+          endTime: formData.endTime || undefined,
           location: formData.location,
           category: formData.category,
-          target: formData.target
+          capacityTotal: formData.capacityTotal || undefined,
+          capacityTaken: formData.capacityTaken || undefined,
+          status: formData.status || undefined
       };
 
       const api = postType === "announcement" ? ANN_API : EVT_API;
       if (isEditing) {
-          await axios.put(`${api}/${currentId}`, payload);
+          if (postType === "announcement") {
+              await axios.delete(`${api}/${currentId}`);
+              await axios.post(`${api}/add`, payload);
+          } else {
+              await axios.put(`${api}/${currentId}`, payload);
+          }
       } else {
           await axios.post(`${api}/add`, payload);
       }
@@ -108,7 +116,7 @@ export default function Announcements() {
   const resetForm = () => {
       setIsEditing(false);
       setCurrentId(null);
-      setFormData({ title: "", content: "", category: "General", priority: "Medium", date: "", startTime: "", location: "", target: "All Residents", isPinned: false });
+      setFormData({ title: "", content: "", category: "General", priority: "Medium", date: "", startTime: "", endTime: "", location: "", capacityTotal: "", capacityTaken: "", status: "Upcoming", target: "All Residents", isPinned: false });
   };
 
   const handleDelete = async (id, type) => {
@@ -275,7 +283,7 @@ export default function Announcements() {
                     {item.type === 'event' && (
                         <div style={{ background: '#F8FAFC', padding: '0.75rem', borderRadius: '10px', border: '1px solid #E2E8F0', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}><FontAwesomeIcon icon={faMapMarkerAlt} style={{ marginRight: '6px', color: '#8B5CF6', width: '12px' }} /> {item.location}</div>
-                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}><FontAwesomeIcon icon={faClock} style={{ marginRight: '6px', color: '#8B5CF6', width: '12px' }} /> {item.date}</div>
+                            <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569' }}><FontAwesomeIcon icon={faClock} style={{ marginRight: '6px', color: '#8B5CF6', width: '12px' }} /> {item.date} {item.startTime && item.endTime ? `${item.startTime} - ${item.endTime}` : item.startTime ? item.startTime : 'Time TBA'}</div>
                         </div>
                     )}
 
@@ -316,6 +324,8 @@ export default function Announcements() {
                       <option value="Infants & Children">Children / Pediatric</option>
                       <option value="Pregnant Women">Pregnant Patients</option>
                       <option value="Senior Citizens">Senior Citizens</option>
+                      <option value="Health Alert">Health Alert</option>
+                      <option value="Event">Event</option>
                   </select>
                   <select value={formData.priority} style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', background: 'white', fontWeight: 700, color: '#475569', fontSize: '0.75rem' }} onChange={e => setFormData({...formData, priority: e.target.value})}>
                       <option value="Low">Standard Info</option>
@@ -326,6 +336,8 @@ export default function Announcements() {
               {postType === 'event' && (
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                       <input type="date" value={formData.date} required style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '0.75rem' }} onChange={e => setFormData({...formData, date: e.target.value})} />
+                      <input type="time" value={formData.startTime} placeholder="Start Time" style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '0.75rem' }} onChange={e => setFormData({...formData, startTime: e.target.value})} />
+                      <input type="time" value={formData.endTime} placeholder="End Time" style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '0.75rem' }} onChange={e => setFormData({...formData, endTime: e.target.value})} />
                       <input placeholder="Logistics Venue" value={formData.location} required style={{ width: '100%', padding: '0.8rem', borderRadius: '12px', border: '1px solid #E2E8F0', fontSize: '0.75rem' }} onChange={e => setFormData({...formData, location: e.target.value})} />
                   </div>
               )}

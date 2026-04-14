@@ -16,6 +16,7 @@ require("./models/announcement");
 
 // Import routes
 const authRoutes = require("./routes/authRoutes");
+const mobileAuthRoutes = require("./routes/mobileAuthRoutes");
 const patientRoutes = require("./routes/patientRoutes");
 const scheduleRoutes = require("./routes/scheduleRoutes");
 const residentRoutes = require("./routes/residentRoutes");
@@ -41,6 +42,7 @@ app.use((req, res, next) => {
 
 // Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/mobile-auth", mobileAuthRoutes);
 app.use("/api/patients", patientRoutes);
 app.use("/api/schedules", scheduleRoutes);
 app.use("/api/residents", residentRoutes);

@@ -24,6 +24,7 @@ const CATEGORY_ICONS = {
 export default function Schedule() {
   const [appointments, setAppointments] = useState([])
   const [patients, setPatients] = useState([])
+  const [residents, setResidents] = useState([])
   const [loading, setLoading] = useState(true)
   const [currentDate, setCurrentDate] = useState(new Date())
   const [view, setView] = useState('week')
@@ -32,7 +33,7 @@ export default function Schedule() {
   const [showModal, setShowModal] = useState(false)
   const [serviceType, setServiceType] = useState('Scheduled Appointment')
   const [form, setForm] = useState({
-    patientId: '', patientName: '', category: '', type: '',
+    patientId: '', patientName: '', patientModel: 'Patient', category: '', scheduleType: 'Scheduled Appointment', service: '',
     date: new Date().toISOString().split('T')[0], time: '9:00 AM',
     urgency: 'Normal', location: 'Health Center', notes: ''
   })
@@ -45,9 +46,14 @@ export default function Schedule() {
   const fetchAll = async () => {
     setLoading(true)
     try {
-      const [s, p] = await Promise.all([axios.get(API_URL), axios.get("http://localhost:5000/api/patients")])
+      const [s, p, r] = await Promise.all([
+        axios.get(API_URL),
+        axios.get("http://localhost:5000/api/patients"),
+        axios.get("http://localhost:5000/api/residents"),
+      ])
       setAppointments(s.data)
       setPatients(p.data)
+      setResidents(r.data)
     } catch (e) { console.error(e) }
     setLoading(false)
   }
@@ -81,7 +87,7 @@ export default function Schedule() {
 
   const handleCategoryChange = (cat) => {
     const data = CASE_CATEGORIES[cat]
-    setForm({ ...form, category: cat, type: data.cases[0] })
+    setForm({ ...form, category: cat, scheduleType: data.cases[0], service: data.cases[0] })
   }
 
   const getIsConsecutive = (type) => CASE_CATEGORIES[form.category]?.consecutive && PROTOCOLS[type]
@@ -90,9 +96,9 @@ export default function Schedule() {
   const checkConflict = (patientId, date, time, excludeId = null) => {
     const appointmentDate = new Date(date).toDateString()
     return appointments.find(a => 
-      a.patient === patientId &&
+      String(a.patient) === String(patientId) &&
       new Date(a.date).toDateString() === appointmentDate &&
-      a.time === time &&
+      (a.time === time || a.timeSlot === time) &&
       a._id !== excludeId &&
       a.status !== 'Cancelled'
     )
@@ -123,7 +129,7 @@ export default function Schedule() {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!form.patientId || !form.category) return toast.error('Please select patient and category')
+    if (!form.patientId || !form.category || !form.service) return toast.error('Please select patient, category, and service')
     
     // Conflict Detection
     const conflict = checkConflict(form.patientId, form.date, form.time)
@@ -148,11 +154,11 @@ export default function Schedule() {
     try {
       const payload = {
         patient: form.patientId,
-        patientModel: 'Patient',
+        patientModel: form.patientModel,
         patientName: form.patientName,
         category: form.category,
-        scheduleType: serviceType,
-        service: form.type,
+        scheduleType: form.scheduleType || serviceType,
+        service: form.service,
         date: form.date,
         time: form.time,
         urgency: form.urgency,
@@ -161,14 +167,14 @@ export default function Schedule() {
         status: 'Pending'
       }
 
-      if (getIsConsecutive(form.type)) {
+      if (getIsConsecutive(form.scheduleType)) {
         const start = new Date(form.date)
-        for (const p of PROTOCOLS[form.type]) {
+        for (const p of PROTOCOLS[form.scheduleType]) {
           const d = new Date(start)
           d.setDate(d.getDate() + p.weeks * 7)
-          await axios.post(API_URL, { ...payload, date: d, focus: p.focus })
+          await axios.post(API_URL, { ...payload, date: d.toISOString().split('T')[0], focus: p.focus })
         }
-        toast.success(`Created ${PROTOCOLS[form.type].length} appointments`)
+        toast.success(`Created ${PROTOCOLS[form.scheduleType].length} appointments`)
       } else {
         await axios.post(API_URL, payload)
         toast.success('Appointment created')
@@ -176,7 +182,7 @@ export default function Schedule() {
       fetchAll()
       setShowModal(false)
       setShowConflictModal(false)
-      setForm({ patientId: '', patientName: '', category: '', type: '', date: new Date().toISOString().split('T')[0], time: '9:00 AM', urgency: 'Normal', location: 'Health Center', notes: '' })
+      setForm({ patientId: '', patientName: '', patientModel: 'Patient', category: '', scheduleType: 'Scheduled Appointment', service: '', date: new Date().toISOString().split('T')[0], time: '9:00 AM', urgency: 'Normal', location: 'Health Center', notes: '' })
       setServiceType('Scheduled Appointment')
     } catch { toast.error('Error creating appointment') }
   }
@@ -404,16 +410,27 @@ export default function Schedule() {
                 <label style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', display: 'block', marginBottom: '8px' }}>PATIENT *</label>
                 <div style={{ position: 'relative' }}>
                   <FontAwesomeIcon icon={faUser} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8' }} />
-                  <input type="text" placeholder="Search patient..." value={form.patientName} onChange={e => setForm({...form, patientName: e.target.value, patientId: ''})} style={{ width: '100%', padding: '14px 14px 14px 40px', borderRadius: '12px', border: '2px solid #E2E8F0', fontWeight: 600, fontSize: '0.9rem', boxSizing: 'border-box' }} />
+                  <input type="text" placeholder="Search patient or resident..." value={form.patientName} onChange={e => setForm({...form, patientName: e.target.value, patientId: ''})} style={{ width: '100%', padding: '14px 14px 14px 40px', borderRadius: '12px', border: '2px solid #E2E8F0', fontWeight: 600, fontSize: '0.9rem', boxSizing: 'border-box' }} />
                 </div>
                 {form.patientName && !form.patientId && (
                   <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'white', border: '1px solid #E2E8F0', borderRadius: '12px', maxHeight: '150px', overflow: 'auto', zIndex: 20, boxShadow: '0 8px 20px rgba(0,0,0,0.1)', marginTop: '4px' }}>
                     {patients.filter(p => p.name?.toLowerCase().includes(form.patientName.toLowerCase())).map(p => (
-                      <div key={p._id} onClick={() => setForm({...form, patientId: p._id, patientName: p.name})} style={{ padding: '12px 16px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer' }}>
+                      <div key={p._id} onClick={() => setForm({...form, patientId: p._id, patientName: p.name, patientModel: 'Patient'})} style={{ padding: '12px 16px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer' }}>
                         <div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{p.name}</div>
                         <div style={{ fontSize: '0.7rem', color: '#64748B' }}>{p.patientId} • {p.gender} • {p.age} years old</div>
                       </div>
                     ))}
+                    {residents
+                      .filter(r => `${r.firstName || ''} ${r.lastName || ''}`.toLowerCase().includes(form.patientName.toLowerCase()))
+                      .map(r => {
+                        const residentName = `${r.firstName || ''} ${r.lastName || ''}`.replace(/\s+/g, ' ').trim()
+                        return (
+                          <div key={r._id} onClick={() => setForm({...form, patientId: r._id, patientName: residentName, patientModel: 'Resident'})} style={{ padding: '12px 16px', borderBottom: '1px solid #F1F5F9', cursor: 'pointer' }}>
+                            <div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{residentName}</div>
+                            <div style={{ fontSize: '0.7rem', color: '#64748B' }}>{r.residentId || 'Resident'} • {r.gender || 'N/A'} • {r.age || 'N/A'} years old</div>
+                          </div>
+                        )
+                      })}
                   </div>
                 )}
               </div>
@@ -437,7 +454,7 @@ export default function Schedule() {
                   <label style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', display: 'block', marginBottom: '8px' }}>CASE TYPE</label>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     {CASE_CATEGORIES[form.category]?.cases.map(c => (
-                      <button key={c} type="button" onClick={() => setForm({...form, type: c})} style={{ padding: '8px 14px', borderRadius: '8px', border: form.type === c ? `2px solid ${CASE_CATEGORIES[form.category].color}` : '2px solid #E2E8F0', background: form.type === c ? CASE_CATEGORIES[form.category].bg : 'white', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer', color: form.type === c ? CASE_CATEGORIES[form.category].color : '#64748B' }}>{c}</button>
+                      <button key={c} type="button" onClick={() => setForm({...form, scheduleType: c, service: c})} style={{ padding: '8px 14px', borderRadius: '8px', border: form.scheduleType === c ? `2px solid ${CASE_CATEGORIES[form.category].color}` : '2px solid #E2E8F0', background: form.scheduleType === c ? CASE_CATEGORIES[form.category].bg : 'white', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer', color: form.scheduleType === c ? CASE_CATEGORIES[form.category].color : '#64748B' }}>{c}</button>
                     ))}
                   </div>
                 </div>
@@ -462,10 +479,10 @@ export default function Schedule() {
               </div>
 
               {/* Protocol Preview */}
-              {form.category && form.type && getIsConsecutive(form.type) && (
+              {form.category && form.scheduleType && getIsConsecutive(form.scheduleType) && (
                 <div style={{ background: '#F8FAFC', borderRadius: '14px', padding: '16px', marginBottom: '20px', border: '1px solid #E2E8F0' }}>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748B', marginBottom: '10px' }}>PROTOCOL SCHEDULE ({PROTOCOLS[form.type].length} VISITS)</div>
-                  {PROTOCOLS[form.type].map((v, i) => { const d = new Date(form.date); d.setDate(d.getDate() + v.weeks * 7); return <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '0.75rem', borderBottom: i < PROTOCOLS[form.type].length - 1 ? '1px solid #E2E8F0' : 'none' }}><span>{v.focus}</span><span style={{ color: '#64748B' }}>{d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span></div> })}
+                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#64748B', marginBottom: '10px' }}>PROTOCOL SCHEDULE ({PROTOCOLS[form.scheduleType].length} VISITS)</div>
+                  {PROTOCOLS[form.scheduleType].map((v, i) => { const d = new Date(form.date); d.setDate(d.getDate() + v.weeks * 7); return <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', fontSize: '0.75rem', borderBottom: i < PROTOCOLS[form.scheduleType].length - 1 ? '1px solid #E2E8F0' : 'none' }}><span>{v.focus}</span><span style={{ color: '#64748B' }}>{d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span></div> })}
                 </div>
               )}
 
