@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import axios from "axios"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faChevronLeft, faChevronRight, faPlus, faTimes, faCalendarAlt, faUser, faStethoscope, faSyringe, faBaby, faHeartbeat, faTooth, faUsers, faUserPlus, faLungs, faBone, faExclamationTriangle } from "@fortawesome/free-solid-svg-icons"
+import { faChevronLeft, faChevronRight, faPlus, faTimes, faCalendarAlt, faUser, faStethoscope, faSyringe, faBaby, faHeartbeat, faTooth, faUsers, faUserPlus, faLungs, faBone, faExclamationTriangle, faEdit, faTrash, faCheck, faClock } from "@fortawesome/free-solid-svg-icons"
 import { Toaster, toast } from "react-hot-toast"
 import Layout from "../components/Layout"
 import { CASE_CATEGORIES, PROTOCOLS, TIME_SLOTS, URGENCY_LEVELS, APPOINTMENT_STATUS, LOCATIONS, SCHEDULE_TYPES, SERVICE_DURATION } from "../data/appointmentSchema"
@@ -26,11 +26,14 @@ export default function Schedule() {
   const [patients, setPatients] = useState([])
   const [residents, setResidents] = useState([])
   const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
   const [currentDate, setCurrentDate] = useState(new Date())
   const [view, setView] = useState('week')
   const [selected, setSelected] = useState(null)
   const [selectedDay, setSelectedDay] = useState(null)
   const [showModal, setShowModal] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [serviceType, setServiceType] = useState('Scheduled Appointment')
   const [form, setForm] = useState({
     patientId: '', patientName: '', patientModel: 'Patient', category: '', scheduleType: 'Scheduled Appointment', service: '',
@@ -40,8 +43,32 @@ export default function Schedule() {
   
   const [showConflictModal, setShowConflictModal] = useState(false)
   const [conflictData, setConflictData] = useState(null)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
+  const [showDateSlotsModal, setShowDateSlotsModal] = useState(false)
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(null)
 
   useEffect(() => { fetchAll() }, [])
+
+  // Refresh appointments when component becomes visible (user navigates back)
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchAll()
+      }
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [])
+
+  useEffect(() => {
+    if (showModal && !isEditing) {
+      setForm(prev => ({
+        ...prev,
+        date: new Date().toISOString().split('T')[0]
+      }))
+    }
+  }, [showModal, isEditing])
 
   const fetchAll = async () => {
     setLoading(true)
@@ -72,18 +99,80 @@ export default function Schedule() {
     return [...days, ...Array.from({ length: 42 - days.length }, (_, i) => ({ date: new Date(last.getTime() + (i + 1) * 864e5), cur: false }))]
   }, [currentDate])
 
+  // Check if appointment has a valid patient in database
+  const hasValidPatient = (appointment) => {
+    if (!appointment.patient) return false
+    const patientExists = patients.some(p => String(p._id) === String(appointment.patient))
+    const residentExists = residents.some(r => String(r._id) === String(appointment.patient))
+    return patientExists || residentExists
+  }
+
   const getAppts = (d) => {
     const s = new Date(d)
     const y = s.getFullYear(), m = s.getMonth(), dt = s.getDate()
     return appointments.filter(a => {
+      if (!a.date) return false;
       const ad = new Date(a.date)
-      return ad.getFullYear() === y && ad.getMonth() === m && ad.getDate() === dt
+      return ad.getFullYear() === y && ad.getMonth() === m && ad.getDate() === dt && a.status !== 'Cancelled' && hasValidPatient(a)
     }).sort((a, b) => (a.time || '').localeCompare(b.time || ''))
   }
 
   const getCaseColor = (cat) => CASE_CATEGORIES[cat]?.color || '#94A3B8'
 
+  // Helper to get patient name from appointment
+  const getPatientDisplayName = (appointment) => {
+    // Try to find patient in patients list
+    if (appointment.patient && patients.length > 0) {
+      const patient = patients.find(p => String(p._id) === String(appointment.patient))
+      if (patient && patient.name) return patient.name
+    }
+    
+    // Try to find patient in residents list
+    if (appointment.patient && residents.length > 0) {
+      const resident = residents.find(r => String(r._id) === String(appointment.patient))
+      if (resident) {
+        const name = `${resident.firstName || ''} ${resident.lastName || ''}`.trim()
+        if (name) return name
+      }
+    }
+    
+    // If we have a stored name but patient doesn't exist in DB, show as deleted
+    if (appointment.patientName) {
+      return `${appointment.patientName} (Deleted)`
+    }
+    
+    // Fallback
+    return 'Unknown Patient'
+  }
+
   const nav = (v) => { const d = new Date(currentDate); view === 'week' ? d.setDate(d.getDate() + v * 7) : d.setMonth(d.getMonth() + v); setCurrentDate(d) }
+
+  // Helper functions for date validation
+  const isWeekendDate = (dateStr) => {
+    if (!dateStr) return false;
+    const d = new Date(dateStr + 'T00:00:00');
+    const day = d.getDay();
+    return day === 0 || day === 6; // Sunday=0, Saturday=6
+  }
+
+  const isPastDate = (dateStr) => {
+    if (!dateStr) return false;
+    const today = new Date().toISOString().split('T')[0];
+    return dateStr < today;
+  }
+
+  const isTodayDate = (dateStr) => {
+    if (!dateStr) return false;
+    const today = new Date().toISOString().split('T')[0];
+    return dateStr === today;
+  }
+
+  const isAfter5PMToday = () => {
+    const now = new Date();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    const fivePMMinutes = 17 * 60; // 5:00 PM = 1020 minutes
+    return currentMinutes >= fivePMMinutes;
+  }
 
   const handleCategoryChange = (cat) => {
     const data = CASE_CATEGORIES[cat]
@@ -104,11 +193,261 @@ export default function Schedule() {
     )
   }
 
+  // Time Slot Availability Algorithm
+  const getTimeSlotStatus = (date) => {
+    if (!date) return TIME_SLOTS.map(slot => ({ slot, status: 'vacant', appointment: null }));
+    
+    // Check if date is weekend or past
+    const checkDate = new Date(date + 'T00:00:00');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    checkDate.setHours(0, 0, 0, 0);
+    
+    const isPastDate = checkDate < today;
+    const isToday = checkDate.getTime() === today.getTime();
+    const isWeekend = checkDate.getDay() === 0 || checkDate.getDay() === 6;
+    
+    // If past date or weekend, return all slots as past
+    if (isPastDate || isWeekend) {
+      return TIME_SLOTS.map(slot => ({
+        slot,
+        status: 'past',
+        appointment: null
+      }));
+    }
+    
+    // Normalize date to local date string for comparison
+    const getLocalDateString = (d) => {
+      if (!d) return '';
+      const dateObj = new Date(d);
+      return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+    };
+    
+    // Convert time slot to minutes from midnight
+    const timeToMinutes = (timeStr) => {
+      if (!timeStr) return 0;
+      const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
+      if (!match) return 0;
+      let hours = parseInt(match[1], 10);
+      const minutes = parseInt(match[2], 10);
+      const period = match[3].toUpperCase();
+      if (period === 'PM' && hours !== 12) hours += 12;
+      if (period === 'AM' && hours === 12) hours = 0;
+      return hours * 60 + minutes;
+    };
+    
+    // Normalize time for comparison
+    const normalizeTime = (t) => {
+      if (!t) return '';
+      return String(t).trim().replace(/\s+/g, ' ').toUpperCase();
+    };
+    
+    const selectedDateStr = getLocalDateString(date);
+    const currentMinutes = today.getHours() * 60 + today.getMinutes();
+    const fivePMMinutes = 17 * 60;
+    
+    const dayAppointments = appointments.filter(a => {
+      if (!a.date || !a.time || a.status === 'Cancelled') return false;
+      const apptDateStr = getLocalDateString(a.date);
+      return apptDateStr === selectedDateStr;
+    })
+    
+    return TIME_SLOTS.map(slot => {
+      const normalizedSlot = normalizeTime(slot);
+      const slotMinutes = timeToMinutes(slot);
+      
+      // Check if time is past (for today)
+      const isPastTime = isToday && slotMinutes <= currentMinutes;
+      // 5:00 PM is always marked as closed
+      const isFivePM = slotMinutes === fivePMMinutes;
+      
+      const appointment = dayAppointments.find(a => {
+        if (!a.time) return false;
+        const storedTime = normalizeTime(a.time);
+        return storedTime === normalizedSlot;
+      })
+      
+      // Priority: past > closed (5PM) > occupied > vacant
+      let status = 'vacant';
+      if (isPastTime) {
+        status = 'past';
+      } else if (isFivePM) {
+        status = 'closed';
+      } else if (appointment) {
+        status = 'occupied';
+      }
+      
+      return {
+        slot,
+        status,
+        appointment: appointment || null
+      }
+    })
+  }
+
+  // Open edit modal
+  const openEditModal = (appointment) => {
+    if (appointment.status === 'Completed') {
+      toast.error('Cannot edit a completed appointment')
+      return
+    }
+    setIsEditing(true)
+    setEditingId(appointment._id)
+    setForm({
+      patientId: appointment.patient || '',
+      patientName: appointment.patientName || '',
+      patientModel: appointment.patientModel || 'Patient',
+      category: appointment.category || '',
+      scheduleType: appointment.scheduleType || 'Scheduled Appointment',
+      service: appointment.service || '',
+      date: appointment.date ? new Date(appointment.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+      time: appointment.time || '9:00 AM',
+      urgency: appointment.urgency || 'Normal',
+      location: appointment.location || 'Health Center',
+      notes: appointment.notes || ''
+    })
+    setServiceType(appointment.scheduleType || 'Scheduled Appointment')
+    setShowModal(true)
+    setSelected(null)
+  }
+
+  // Handle delete
+  const handleDelete = async () => {
+    try {
+      await axios.delete(`${API_URL}/${deletingId}`)
+      toast.success('Appointment deleted successfully')
+      fetchAll()
+      setShowDeleteConfirm(false)
+      setDeletingId(null)
+      setSelected(null)
+    } catch (err) {
+      toast.error('Error deleting appointment')
+    }
+  }
+
+  // Helper to convert time to minutes
+  const timeToMinutes = (timeStr) => {
+    const match = timeStr.match(/(\d+):(\d+)\s*(AM|PM)/i)
+    if (!match) return 0
+    let hours = parseInt(match[1], 10)
+    const minutes = parseInt(match[2], 10)
+    const period = match[3].toUpperCase()
+    if (period === 'PM' && hours !== 12) hours += 12
+    if (period === 'AM' && hours === 12) hours = 0
+    return hours * 60 + minutes
+  }
+
+  // Submit form (create or update)
+  const submitForm = async (e) => {
+    e.preventDefault()
+    if (submitting) return
+    if (!form.patientId || !form.category || !form.service) return toast.error('Please select patient, category, and service')
+    
+    // FIXED: Proper date validation
+    if (!isEditing) {
+      // Get today's date at midnight (no time component)
+      const today = new Date()
+      const todayStr = today.toISOString().split('T')[0]
+      
+      // Check if selected date is in the past (before today)
+      if (form.date < todayStr) {
+        toast.error('Cannot book appointments for past dates')
+        return
+      }
+      
+      // Check if it's today and time has passed 5 PM
+      if (form.date === todayStr) {
+        const selectedMinutes = timeToMinutes(form.time)
+        const fivePMMinutes = 17 * 60 // 5:00 PM in minutes
+        
+        if (selectedMinutes >= fivePMMinutes) {
+          toast.error('Cannot book after 5:00 PM - clinic hours ended')
+          return
+        }
+      }
+    }
+    
+    // Validate patient exists in database
+    if (!isEditing) {
+      const patientExists = patients.some(p => String(p._id) === String(form.patientId))
+      const residentExists = residents.some(r => String(r._id) === String(form.patientId))
+      
+      if (!patientExists && !residentExists) {
+        toast.error('Patient/Resident does not exist in database')
+        return
+      }
+    }
+    
+    // Conflict Detection
+    const conflict = checkConflict(form.patientId, form.date, form.time, isEditing ? editingId : null)
+    if (conflict) {
+      setConflictData({
+        patient: form.patientName,
+        existingDate: conflict.date,
+        existingTime: conflict.time,
+        existingService: conflict.service,
+        patientId: form.patientId,
+        date: form.date,
+        time: form.time
+      })
+      setShowConflictModal(true)
+      return
+    }
+    
+    if (isEditing) {
+      await updateAppointment()
+    } else {
+      await createAppointment()
+    }
+  }
+
+  // Update appointment
+  const updateAppointment = async (force = false) => {
+    try {
+      const payload = {
+        patient: form.patientId,
+        patientModel: form.patientModel,
+        patientName: form.patientName,
+        category: form.category,
+        scheduleType: form.scheduleType || serviceType,
+        service: form.service,
+        date: form.date,
+        time: form.time,
+        urgency: form.urgency,
+        location: form.location,
+        notes: form.notes,
+        status: 'Pending'
+      }
+
+      await axios.put(`${API_URL}/${editingId}`, payload)
+      toast.success('Appointment updated successfully')
+      fetchAll()
+      closeModal()
+    } catch {
+      toast.error('Error updating appointment')
+    }
+  }
+
+  // Close modal and reset
+  const closeModal = () => {
+    setShowModal(false)
+    setIsEditing(false)
+    setEditingId(null)
+    setForm({
+      patientId: '', patientName: '', patientModel: 'Patient', category: '', scheduleType: 'Scheduled Appointment', service: '',
+      date: new Date().toISOString().split('T')[0], time: '9:00 AM',
+      urgency: 'Normal', location: 'Health Center', notes: ''
+    })
+    setServiceType('Scheduled Appointment')
+    setShowConflictModal(false)
+    setConflictData(null)
+  }
+
   // Export to CSV Algorithm
   const exportToCSV = () => {
     const headers = ['Patient Name', 'Category', 'Service', 'Date', 'Time', 'Location', 'Urgency', 'Status', 'Notes']
     const rows = appointments.map(a => [
-      a.patientName || '',
+      getPatientDisplayName(a) || '',
       a.category || '',
       a.service || '',
       a.date ? new Date(a.date).toLocaleDateString() : '',
@@ -127,30 +466,35 @@ export default function Schedule() {
     link.click()
   }
 
-  const submit = async (e) => {
-    e.preventDefault()
-    if (!form.patientId || !form.category || !form.service) return toast.error('Please select patient, category, and service')
+  const updateStatus = async (id, status) => {
+    try { await axios.patch(`${API_URL}/${id}/status`, { status }); fetchAll(); setSelected(null); toast.success('Status updated') }
+    catch { toast.error('Error updating status') }
+  }
+
+  const createAppointment = async () => {
+    setSubmitting(true)
     
-    // Conflict Detection
-    const conflict = checkConflict(form.patientId, form.date, form.time)
-    if (conflict) {
-      setConflictData({
-        patient: form.patientName,
-        existingDate: conflict.date,
-        existingTime: conflict.time,
-        existingService: conflict.service,
-        patientId: form.patientId,
-        date: form.date,
-        time: form.time
-      })
-      setShowConflictModal(true)
+    // FINAL VALIDATION - Same as submitForm
+    const today = new Date()
+    const todayStr = today.toISOString().split('T')[0]
+    
+    if (form.date < todayStr) {
+      setSubmitting(false)
+      toast.error('Cannot book appointments for past dates')
       return
     }
     
-    await createAppointment()
-  }
-
-  const createAppointment = async (force = false) => {
+    if (form.date === todayStr) {
+      const selectedMinutes = timeToMinutes(form.time)
+      const fivePMMinutes = 17 * 60
+      
+      if (selectedMinutes >= fivePMMinutes) {
+        setSubmitting(false)
+        toast.error('Cannot book after 5:00 PM - clinic hours ended')
+        return
+      }
+    }
+    
     try {
       const payload = {
         patient: form.patientId,
@@ -180,16 +524,12 @@ export default function Schedule() {
         toast.success('Appointment created')
       }
       fetchAll()
-      setShowModal(false)
-      setShowConflictModal(false)
-      setForm({ patientId: '', patientName: '', patientModel: 'Patient', category: '', scheduleType: 'Scheduled Appointment', service: '', date: new Date().toISOString().split('T')[0], time: '9:00 AM', urgency: 'Normal', location: 'Health Center', notes: '' })
-      setServiceType('Scheduled Appointment')
-    } catch { toast.error('Error creating appointment') }
-  }
-
-  const updateStatus = async (id, status) => {
-    try { await axios.patch(`${API_URL}/${id}/status`, { status }); fetchAll(); setSelected(null); toast.success('Status updated') }
-    catch { toast.error('Error updating status') }
+      closeModal()
+    } catch (err) { 
+      toast.error(err.response?.data?.message || 'Error creating appointment') 
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const today = useMemo(() => getAppts(new Date()), [appointments])
@@ -242,7 +582,7 @@ export default function Schedule() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button onClick={() => setShowModal(true)} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: 'linear-gradient(135deg, #1E293B, #334155)', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(30,41,59,0.3)' }}>
+          <button onClick={() => { closeModal(); setShowModal(true); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 20px', background: 'linear-gradient(135deg, #1E293B, #334155)', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer', boxShadow: '0 4px 12px rgba(30,41,59,0.3)' }}>
             <FontAwesomeIcon icon={faPlus} /> New Appointment
           </button>
         </div>
@@ -278,30 +618,98 @@ export default function Schedule() {
       {view === 'week' ? (
         <div className="cal-grid" style={{ gridTemplateColumns: 'repeat(7, 1fr)' }}>
           {weekDays.map((d, i) => <div key={i} className={`cal-head ${d.toDateString() === new Date().toDateString() ? 'today' : ''}`}><div>{d.toLocaleDateString('en-US', { weekday: 'short' })}</div><div style={{ fontSize: '1.1rem', fontWeight: 900 }}>{d.getDate()}</div></div>)}
-          {weekDays.map((d, i) => (
-            <div key={i} className={`cal-cell ${d.toDateString() === new Date().toDateString() ? 'today' : ''}`}>
-              {getAppts(d).map(a => (
-                <div key={a._id} className="apt-item" style={{ borderLeftColor: getCaseColor(a.category) }} onClick={() => setSelected(a)}>
-                  <div style={{ fontWeight: 700, color: '#1E293B' }}>{a.time}</div>
-                  <div style={{ fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.patientName}</div>
-                  <div style={{ color: '#64748B' }}>{a.service}</div>
+          {weekDays.map((d, i) => {
+            const dayAppts = getAppts(d)
+            const slotStatus = getTimeSlotStatus(d)
+            const vacantCount = slotStatus.filter(s => s.status === 'vacant').length
+            const occupiedCount = slotStatus.filter(s => s.status === 'occupied').length
+            return (
+              <div key={i} className={`cal-cell ${d.toDateString() === new Date().toDateString() ? 'today' : ''}`} style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                {/* Summary Bar - Click to see all appointments */}
+                <div 
+                  onClick={() => { setSelectedCalendarDate(d); setShowDateSlotsModal(true); }}
+                  style={{ 
+                    marginBottom: '6px', 
+                    padding: '6px 8px', 
+                    background: dayAppts.length > 0 ? '#1E293B' : '#F1F5F9', 
+                    borderRadius: '8px', 
+                    cursor: 'pointer',
+                    fontSize: '0.6rem',
+                    fontWeight: 700
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
+                    <span style={{ color: '#10B981' }}>{vacantCount} Available</span>
+                    <span style={{ color: '#EF4444' }}>{occupiedCount} Booked</span>
+                  </div>
+                  <div style={{ color: dayAppts.length > 0 ? 'white' : '#64748B', fontSize: '0.55rem' }}>
+                    {dayAppts.length > 0 ? `View all ${dayAppts.length} appointments` : 'No appointments'}
+                  </div>
                 </div>
-              ))}
-            </div>
-          ))}
+                {/* All Appointments for the day */}
+                {dayAppts.map(a => (
+                  <div key={a._id} className="apt-item" style={{ borderLeftColor: getCaseColor(a.category), marginBottom: '6px', padding: '8px' }} onClick={() => setSelected(a)}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <span style={{ fontWeight: 800, color: '#1E293B', fontSize: '0.7rem' }}>{a.time}</span>
+                      <span style={{ fontSize: '0.55rem', padding: '2px 6px', borderRadius: '4px', background: getCaseColor(a.category), color: 'white', fontWeight: 600 }}>{a.category}</span>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '0.75rem', color: '#1E293B', marginBottom: '2px' }}>{getPatientDisplayName(a)}</div>
+                    <div style={{ color: '#64748B', fontSize: '0.6rem' }}>{a.service}</div>
+                    <div style={{ color: '#94A3B8', fontSize: '0.55rem', marginTop: '2px' }}>{a.location}</div>
+                  </div>
+                ))}
+              </div>
+            )
+          })}
         </div>
       ) : (
         <div className="day-grid">
           {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d => <div key={d} style={{ textAlign: 'center', fontWeight: 700, fontSize: '0.65rem', color: '#64748B', padding: '8px' }}>{d}</div>)}
           {monthDays.map((item, i) => {
             const as = getAppts(item.date)
+            const slotStatus = getTimeSlotStatus(item.date)
+            const vacantCount = slotStatus.filter(s => s.status === 'vacant').length
+            const occupiedCount = slotStatus.filter(s => s.status === 'occupied').length
             return (
-              <div key={i} className={`day-cell ${!item.cur ? 'dim' : ''} ${item.date.toDateString() === new Date().toDateString() ? 'today' : ''}`} onClick={() => as.length > 0 && setSelectedDay({ date: item.date, appointments: as })}>
-                <div className="dn" style={{ fontWeight: 700, fontSize: '0.75rem', marginBottom: '4px' }}>{item.date.getDate()}</div>
-                <div style={{ flex: 1, overflow: 'auto' }}>
-                  {as.map(a => <div key={a._id} className="apt-dot" style={{ background: getCaseColor(a.category), color: 'white' }}>{a.patientName}</div>)}
+              <div key={i} className={`day-cell ${!item.cur ? 'dim' : ''} ${item.date.toDateString() === new Date().toDateString() ? 'today' : ''}`} style={{ minHeight: '100px' }} onClick={() => { setSelectedCalendarDate(item.date); setShowDateSlotsModal(true); }}>
+                <div className="dn" style={{ fontWeight: 700, fontSize: '0.8rem', marginBottom: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>{item.date.getDate()}</span>
+                  {as.length > 0 && (
+                    <span style={{ background: '#1E293B', color: 'white', borderRadius: '10px', padding: '2px 6px', fontSize: '0.55rem' }}>{as.length}</span>
+                  )}
                 </div>
-                {as.length > 3 && <div className="apt-dot-more">+{as.length - 3} more</div>}
+                {/* Show first 2 appointments with details */}
+                <div style={{ flex: 1, overflow: 'hidden' }}>
+                  {as.slice(0, 2).map(a => (
+                    <div key={a._id} style={{ 
+                      background: getCaseColor(a.category), 
+                      color: 'white', 
+                      borderRadius: '4px', 
+                      padding: '4px 6px', 
+                      marginBottom: '3px', 
+                      fontSize: '0.55rem',
+                      fontWeight: 600
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{ fontWeight: 700 }}>{a.time}</span>
+                        <span>{a.category}</span>
+                      </div>
+                      <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{getPatientDisplayName(a)}</div>
+                    </div>
+                  ))}
+                </div>
+                {as.length > 2 && (
+                  <div style={{ fontSize: '0.6rem', fontWeight: 700, color: '#64748B', textAlign: 'center', padding: '4px', background: '#F1F5F9', borderRadius: '4px', cursor: 'pointer' }}>
+                    +{as.length - 2} more
+                  </div>
+                )}
+                {/* Vacant/Occupied indicator */}
+                {as.length > 0 && (
+                  <div style={{ marginTop: '6px', display: 'flex', gap: '4px', fontSize: '0.5rem', fontWeight: 600 }}>
+                    <span style={{ color: '#10B981' }}>{vacantCount} Available</span>
+                    <span style={{ color: '#EF4444' }}>{occupiedCount} Booked</span>
+                  </div>
+                )}
               </div>
             )
           })}
@@ -317,8 +725,8 @@ export default function Schedule() {
               const sc = getStatusConfig(a.status)
               return (
                 <div key={a._id} onClick={() => setSelected(a)} style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px', background: '#F8FAFC', borderRadius: '12px', cursor: 'pointer', border: '1px solid #E2E8F0', transition: 'all 0.2s' }}>
-                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: getCaseColor(a.category), display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 900, fontSize: '1rem' }}>{a.patientName?.charAt(0)}</div>
-                  <div style={{ flex: 1 }}><div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{a.patientName}</div><div style={{ fontSize: '0.75rem', color: '#64748B' }}>{a.time} • {a.service} • {a.scheduleType}</div></div>
+                  <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: getCaseColor(a.category), display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 900, fontSize: '1rem' }}>{getPatientDisplayName(a)?.charAt(0)}</div>
+                  <div style={{ flex: 1 }}><div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{getPatientDisplayName(a)}</div><div style={{ fontSize: '0.75rem', color: '#64748B' }}>{a.time} • {a.service} • {a.scheduleType}</div></div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><span style={{ padding: '4px 12px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 700, background: sc.bg, color: sc.color }}>{a.status}</span></div>
                 </div>
               )
@@ -330,26 +738,135 @@ export default function Schedule() {
       {/* Detail Modal */}
       {selected && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }} onClick={() => setSelected(null)}>
-          <div style={{ background: 'white', borderRadius: '20px', width: '95%', maxWidth: '420px', overflow: 'hidden', boxShadow: '0 20px 50px rgba(0,0,0,0.3)' }} onClick={e => e.stopPropagation()}>
-            <div style={{ padding: '24px', background: getCaseColor(selected.category), color: 'white' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div><h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.3rem' }}>{selected.patientName}</h3><p style={{ margin: '4px 0 0', fontSize: '0.9rem', opacity: 0.9 }}>{selected.service}</p></div>
+            <div style={{ background: 'white', borderRadius: '20px', width: '95%', maxWidth: '450px', overflow: 'hidden', boxShadow: '0 20px 50px rgba(0,0,0,0.3)' }} onClick={e => e.stopPropagation()}>
+            {/* Header with Date & Time */}
+            <div style={{ padding: '20px', background: getCaseColor(selected.category), color: 'white' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.4rem' }}>{getPatientDisplayName(selected)}</h3>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.95rem', opacity: 0.9 }}>{selected.service}</p>
+                </div>
                 <button onClick={() => setSelected(null)} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '10px', width: '32px', height: '32px', color: 'white', cursor: 'pointer' }}><FontAwesomeIcon icon={faTimes} /></button>
               </div>
+              {/* Date & Time Banner */}
+              <div style={{ display: 'flex', gap: '12px', background: 'rgba(255,255,255,0.15)', padding: '12px 16px', borderRadius: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <FontAwesomeIcon icon={faCalendarAlt} style={{ fontSize: '1.2rem' }} />
+                  <div>
+                    <div style={{ fontSize: '0.65rem', opacity: 0.8 }}>DATE</div>
+                    <div style={{ fontWeight: 800, fontSize: '1rem' }}>
+                      {new Date(selected.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                    </div>
+                  </div>
+                </div>
+                <div style={{ width: '1px', background: 'rgba(255,255,255,0.3)' }}></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <FontAwesomeIcon icon={faClock} style={{ fontSize: '1.2rem' }} />
+                  <div>
+                    <div style={{ fontSize: '0.65rem', opacity: 0.8 }}>TIME</div>
+                    <div style={{ fontWeight: 800, fontSize: '1rem' }}>{selected.time}</div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div style={{ padding: '24px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '20px' }}>
-                <div style={{ padding: '14px', background: '#F8FAFC', borderRadius: '12px' }}><div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: 700 }}>DATE</div><div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{new Date(selected.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div></div>
-                <div style={{ padding: '14px', background: '#F8FAFC', borderRadius: '12px' }}><div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: 700 }}>TIME</div><div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{selected.time}</div></div>
-                <div style={{ padding: '14px', background: '#F8FAFC', borderRadius: '12px' }}><div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: 700 }}>TYPE</div><div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{selected.scheduleType}</div></div>
-                <div style={{ padding: '14px', background: '#F8FAFC', borderRadius: '12px' }}><div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: 700 }}>LOCATION</div><div style={{ fontWeight: 800, fontSize: '0.9rem' }}>{selected.location}</div></div>
+            <div style={{ padding: '20px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ padding: '12px', background: '#F8FAFC', borderRadius: '10px' }}>
+                  <div style={{ fontSize: '0.6rem', color: '#64748B', fontWeight: 700 }}>TYPE</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{selected.scheduleType}</div>
+                </div>
+                <div style={{ padding: '12px', background: '#F8FAFC', borderRadius: '10px' }}>
+                  <div style={{ fontSize: '0.6rem', color: '#64748B', fontWeight: 700 }}>LOCATION</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{selected.location}</div>
+                </div>
+                <div style={{ padding: '12px', background: '#F8FAFC', borderRadius: '10px' }}>
+                  <div style={{ fontSize: '0.6rem', color: '#64748B', fontWeight: 700 }}>CATEGORY</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{selected.category}</div>
+                </div>
+                <div style={{ padding: '12px', background: '#F8FAFC', borderRadius: '10px' }}>
+                  <div style={{ fontSize: '0.6rem', color: '#64748B', fontWeight: 700 }}>STATUS</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>{selected.status}</div>
+                </div>
               </div>
               {selected.notes && <div style={{ marginBottom: '16px', padding: '12px', background: '#FEFCE8', borderRadius: '10px', fontSize: '0.8rem', color: '#854D0E' }}><b>Notes:</b> {selected.notes}</div>}
+              
+              {/* Completed Badge */}
+              {selected.status === 'Completed' && (
+                <div style={{ marginBottom: '16px', padding: '12px', background: '#D1FAE5', borderRadius: '10px', fontSize: '0.85rem', color: '#059669', fontWeight: 700, textAlign: 'center' }}>
+                  ✓ This appointment has been completed
+                </div>
+              )}
+               
+              {/* Edit & Delete Actions */}
+              <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
+                <button 
+                  onClick={() => openEditModal(selected)}
+                  disabled={selected.status === 'Completed'}
+                  style={{ 
+                    flex: 1, 
+                    padding: '12px', 
+                    background: selected.status === 'Completed' ? '#E2E8F0' : '#FEF3C7', 
+                    color: selected.status === 'Completed' ? '#94A3B8' : '#D97706', 
+                    border: `1px solid ${selected.status === 'Completed' ? '#CBD5E1' : '#FCD34D'}`,
+                    borderRadius: '10px', 
+                    fontWeight: 700, 
+                    fontSize: '0.85rem', 
+                    cursor: selected.status === 'Completed' ? 'not-allowed' : 'pointer', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center', 
+                    gap: '6px',
+                    opacity: selected.status === 'Completed' ? 0.6 : 1
+                  }}
+                >
+                  <FontAwesomeIcon icon={faEdit} /> Edit
+                </button>
+                <button 
+                  onClick={() => { setDeletingId(selected._id); setShowDeleteConfirm(true); }}
+                  disabled={selected.status === 'Completed'}
+                  style={{ 
+                    flex: 1, 
+                    padding: '12px', 
+                    background: selected.status === 'Completed' ? '#E2E8F0' : '#FEE2E2', 
+                    color: selected.status === 'Completed' ? '#94A3B8' : '#DC2626', 
+                    border: `1px solid ${selected.status === 'Completed' ? '#CBD5E1' : '#FCA5A5'}`,
+                    borderRadius: '10px', 
+                    fontWeight: 700, 
+                    fontSize: '0.85rem', 
+                    cursor: selected.status === 'Completed' ? 'not-allowed' : 'pointer', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center', 
+                    gap: '6px',
+                    opacity: selected.status === 'Completed' ? 0.6 : 1
+                  }}
+                >
+                  <FontAwesomeIcon icon={faTrash} /> Delete
+                </button>
+              </div>
+              
               <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 700, marginBottom: '10px' }}>UPDATE STATUS</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                 {APPOINTMENT_STATUS.slice(0, 3).map(s => {
                   const isActive = selected.status === s.value
-                  return <button key={s.value} onClick={() => updateStatus(selected._id, s.value)} className="status-btn" style={{ background: isActive ? s.bg : '#F1F5F9', color: isActive ? s.color : '#64748B', border: `1px solid ${isActive ? s.color : '#E2E8F0'}` }}>{s.label}</button>
+                  const isDisabled = selected.status === 'Completed'
+                  return (
+                    <button 
+                      key={s.value} 
+                      onClick={() => !isDisabled && updateStatus(selected._id, s.value)} 
+                      className="status-btn" 
+                      disabled={isDisabled}
+                      style={{ 
+                        background: isActive ? s.bg : '#F1F5F9', 
+                        color: isDisabled ? '#94A3B8' : (isActive ? s.color : '#64748B'), 
+                        border: `1px solid ${isActive ? s.color : '#E2E8F0'}`,
+                        opacity: isDisabled ? 0.5 : 1,
+                        cursor: isDisabled ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      {s.label}
+                    </button>
+                  )
                 })}
               </div>
             </div>
@@ -372,8 +889,8 @@ export default function Schedule() {
                 const sc = getStatusConfig(a.status)
                 return (
                   <div key={a._id} onClick={() => { setSelectedDay(null); setSelected(a) }} style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px', background: '#F8FAFC', borderRadius: '12px', cursor: 'pointer', border: '1px solid #E2E8F0', marginBottom: '10px', transition: 'all 0.2s' }}>
-                    <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: getCaseColor(a.category), display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 900, fontSize: '1rem' }}>{a.patientName?.charAt(0)}</div>
-                    <div style={{ flex: 1 }}><div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{a.patientName}</div><div style={{ fontSize: '0.75rem', color: '#64748B' }}>{a.time} - {a.service}</div></div>
+                    <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: getCaseColor(a.category), display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 900, fontSize: '1rem' }}>{getPatientDisplayName(a)?.charAt(0)}</div>
+                    <div style={{ flex: 1 }}><div style={{ fontWeight: 800, fontSize: '0.95rem' }}>{getPatientDisplayName(a)}</div><div style={{ fontSize: '0.75rem', color: '#64748B' }}>{a.time} - {a.service}</div></div>
                     <span style={{ padding: '4px 12px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 700, background: sc.bg, color: sc.color }}>{a.status}</span>
                   </div>
                 )
@@ -385,16 +902,16 @@ export default function Schedule() {
 
       {/* Form Modal */}
       {showModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }} onClick={() => setShowModal(false)}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }} onClick={() => closeModal()}>
           <div style={{ background: 'white', borderRadius: '24px', width: '95%', maxWidth: '540px', maxHeight: '90vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
-            <div style={{ padding: '24px', background: 'linear-gradient(135deg, #1E293B, #334155)', color: 'white', borderRadius: '24px 24px 0 0' }}>
+            <div style={{ padding: '24px', background: isEditing ? 'linear-gradient(135deg, #F59E0B, #D97706)' : 'linear-gradient(135deg, #1E293B, #334155)', color: 'white', borderRadius: '24px 24px 0 0' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div><h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.4rem' }}>Book Appointment</h3><p style={{ margin: '6px 0 0', fontSize: '0.85rem', opacity: 0.85 }}>Schedule a patient visit</p></div>
-                <button onClick={() => setShowModal(false)} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '10px', width: '32px', height: '32px', color: 'white', cursor: 'pointer' }}><FontAwesomeIcon icon={faTimes} /></button>
+                <div><h3 style={{ margin: 0, fontWeight: 900, fontSize: '1.4rem' }}>{isEditing ? 'Edit Appointment' : 'Book Appointment'}</h3><p style={{ margin: '6px 0 0', fontSize: '0.85rem', opacity: 0.85 }}>{isEditing ? 'Update appointment details' : 'Schedule a patient visit'}</p></div>
+                <button onClick={() => closeModal()} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '10px', width: '32px', height: '32px', color: 'white', cursor: 'pointer' }}><FontAwesomeIcon icon={faTimes} /></button>
               </div>
             </div>
             
-            <form onSubmit={submit} style={{ padding: '24px' }}>
+            <form onSubmit={submitForm} style={{ padding: '24px' }}>
               {/* Service Type */}
               <div style={{ marginBottom: '18px' }}>
                 <label style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', display: 'block', marginBottom: '8px' }}>SERVICE TYPE</label>
@@ -460,10 +977,218 @@ export default function Schedule() {
                 </div>
               )}
 
-              {/* Date & Time */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '18px' }}>
-                <div><label style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', display: 'block', marginBottom: '8px' }}>DATE</label><input type="date" value={form.date} onChange={e => setForm({...form, date: e.target.value})} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: '2px solid #E2E8F0', fontWeight: 600, fontSize: '0.9rem', boxSizing: 'border-box' }} /></div>
-                <div><label style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', display: 'block', marginBottom: '8px' }}>TIME</label><select value={form.time} onChange={e => setForm({...form, time: e.target.value})} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: '2px solid #E2E8F0', fontWeight: 600, fontSize: '0.9rem', boxSizing: 'border-box' }}>{TIME_SLOTS.map(t => <option key={t} value={t}>{t}</option>)}</select></div>
+              {/* Date & Time Selection */}
+              <div style={{ marginBottom: '18px' }}>
+                <label style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748B', display: 'block', marginBottom: '8px' }}>APPOINTMENT DATE & TIME *</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                      <FontAwesomeIcon icon={faCalendarAlt} style={{ color: '#64748B', fontSize: '0.7rem' }} />
+                      <span style={{ fontSize: '0.6rem', fontWeight: 700, color: '#64748B' }}>SELECT DATE</span>
+                    </div>
+                    <input type="date" min={new Date().toISOString().split('T')[0]} value={form.date} onChange={e => setForm({...form, date: e.target.value, time: '9:00 AM'})} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: '2px solid #E2E8F0', fontWeight: 600, fontSize: '0.9rem', boxSizing: 'border-box' }} />
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                      <FontAwesomeIcon icon={faClock} style={{ color: '#64748B', fontSize: '0.7rem' }} />
+                      <span style={{ fontSize: '0.6rem', fontWeight: 700, color: '#64748B' }}>SELECT TIME</span>
+                    </div>
+                    <select value={form.time} onChange={e => setForm({...form, time: e.target.value})} disabled={isPastDate(form.date) || isWeekendDate(form.date)} style={{ width: '100%', padding: '14px', borderRadius: '12px', border: '2px solid #E2E8F0', fontWeight: 600, fontSize: '0.9rem', boxSizing: 'border-box', background: getTimeSlotStatus(form.date).find(s => s.slot === form.time)?.status === 'occupied' ? '#FEE2E2' : getTimeSlotStatus(form.date).find(s => s.slot === form.time)?.status === 'closed' ? '#FEF3C7' : 'white' }}>
+                      {getTimeSlotStatus(form.date).map(({ slot, status }) => (
+                        <option key={slot} value={slot} disabled={status === 'past' || status === 'closed'} style={{ color: status === 'occupied' ? '#DC2626' : status === 'closed' ? '#D97706' : '#1E293B' }}>
+                          {slot} {status === 'occupied' ? '(BOOKED)' : status === 'closed' ? '(CLOSED)' : '(Available)'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                
+                {/* Existing Appointments for Selected Date */}
+                {form.date && (() => {
+                  const dayAppointments = appointments.filter(a => {
+                    if (!a.date || a.status === 'Cancelled') return false;
+                    const apptDate = new Date(a.date);
+                    const selectedDate = new Date(form.date + 'T00:00:00');
+                    return apptDate.getFullYear() === selectedDate.getFullYear() &&
+                           apptDate.getMonth() === selectedDate.getMonth() &&
+                           apptDate.getDate() === selectedDate.getDate();
+                  }).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+                  
+                  return (
+                    <div style={{ background: '#F8FAFC', borderRadius: '12px', padding: '14px', border: '1px solid #E2E8F0', marginBottom: '12px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                        <FontAwesomeIcon icon={faCalendarAlt} style={{ color: '#1E293B', fontSize: '0.9rem' }} />
+                        <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#1E293B' }}>
+                          APPOINTMENTS ON {form.date ? new Date(form.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase() : ''}
+                        </span>
+                      </div>
+                      
+                      {dayAppointments.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: '20px', background: '#D1FAE5', borderRadius: '8px' }}>
+                          <div style={{ fontSize: '1.5rem', marginBottom: '4px' }}>✓</div>
+                          <div style={{ fontWeight: 700, color: '#059669' }}>All Slots Available</div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748B' }}>No appointments scheduled for this date</div>
+                        </div>
+                      ) : (
+                        <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                          {dayAppointments.map(a => (
+                            <div key={a._id} style={{ 
+                              display: 'flex', 
+                              alignItems: 'center', 
+                              gap: '10px', 
+                              padding: '10px', 
+                              background: 'white', 
+                              borderRadius: '8px', 
+                              marginBottom: '8px',
+                              borderLeft: `4px solid ${getCaseColor(a.category)}`
+                            }}>
+                              <div style={{ 
+                                padding: '6px 10px', 
+                                background: '#FEE2E2', 
+                                borderRadius: '6px', 
+                                fontWeight: 800, 
+                                fontSize: '0.75rem',
+                                color: '#DC2626'
+                              }}>
+                                {a.time}
+                              </div>
+                              <div style={{ flex: 1 }}>
+                                <div style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1E293B' }}>{getPatientDisplayName(a)}</div>
+                                <div style={{ fontSize: '0.7rem', color: '#64748B' }}>{a.service} • {a.category}</div>
+                              </div>
+                              <span style={{ 
+                                padding: '4px 8px', 
+                                borderRadius: '4px', 
+                                fontSize: '0.6rem', 
+                                fontWeight: 700,
+                                background: getCaseColor(a.category),
+                                color: 'white'
+                              }}>
+                                {a.category}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+                
+                {/* Time Slot Availability Grid */}
+                <div style={{ background: '#F8FAFC', borderRadius: '12px', padding: '14px', border: '1px solid #E2E8F0' }}>
+                  {/* Warning: Past Date */}
+                  {isPastDate(form.date) && (
+                    <div style={{ background: '#FEE2E2', padding: '20px', borderRadius: '12px', textAlign: 'center', marginBottom: '16px', border: '2px solid #FCA5A5' }}>
+                      <div style={{ fontSize: '2rem', marginBottom: '8px' }}>✕</div>
+                      <div style={{ fontWeight: 800, color: '#DC2626', fontSize: '1rem' }}>DATE HAS PASSED</div>
+                      <div style={{ fontSize: '0.75rem', color: '#991B1B', marginTop: '4px' }}>Cannot book appointments for past dates</div>
+                    </div>
+                  )}
+                  
+                  {/* Warning: Weekend */}
+                  {!isPastDate(form.date) && isWeekendDate(form.date) && (
+                    <div style={{ background: '#FEF3C7', padding: '20px', borderRadius: '12px', textAlign: 'center', marginBottom: '16px', border: '2px solid #FCD34D' }}>
+                      <div style={{ fontSize: '2rem', marginBottom: '8px' }}>!</div>
+                      <div style={{ fontWeight: 800, color: '#D97706', fontSize: '1rem' }}>NOT AN OFFICE DAY</div>
+                      <div style={{ fontSize: '0.75rem', color: '#92400E', marginTop: '4px' }}>Clinic operates Monday to Friday only</div>
+                    </div>
+                  )}
+                  
+                  {/* Warning: After 5 PM Today */}
+                  {isTodayDate(form.date) && isAfter5PMToday() && (
+                    <div style={{ background: '#FEE2E2', padding: '20px', borderRadius: '12px', textAlign: 'center', marginBottom: '16px', border: '2px solid #FCA5A5' }}>
+                      <div style={{ fontSize: '2rem', marginBottom: '8px' }}>!</div>
+                      <div style={{ fontWeight: 800, color: '#DC2626', fontSize: '1rem' }}>CLINIC HOURS ENDED</div>
+                      <div style={{ fontSize: '0.75rem', color: '#991B1B', marginTop: '4px' }}>Booking closed for today. Office hours: 8:00 AM - 5:00 PM</div>
+                    </div>
+                  )}
+                  
+                  {/* Only show time slots for valid weekdays */}
+                  {!isPastDate(form.date) && !isWeekendDate(form.date) && (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <FontAwesomeIcon icon={faClock} style={{ color: '#1E293B', fontSize: '0.9rem' }} />
+                          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#1E293B' }}>
+                            TIME SLOT AVAILABILITY
+                          </span>
+                        </div>
+                        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B' }}>
+                          {getTimeSlotStatus(form.date).filter(t => t.status === 'vacant').length} Available / {getTimeSlotStatus(form.date).filter(t => t.status === 'occupied').length} Booked / {getTimeSlotStatus(form.date).filter(t => t.status === 'closed').length} Closed
+                        </span>
+                      </div>
+                      
+                      {/* Legend */}
+                      <div style={{ display: 'flex', gap: '16px', marginBottom: '12px', padding: '8px 12px', background: 'white', borderRadius: '8px', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#D1FAE5', border: '2px solid #10B981' }}></div>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#059669' }}>Available</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#FEE2E2', border: '2px solid #EF4444' }}></div>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#DC2626' }}>Booked</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <div style={{ width: '14px', height: '14px', borderRadius: '4px', background: '#FEF3C7', border: '2px solid #F59E0B' }}></div>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#D97706' }}>Closed</span>
+                        </div>
+                      </div>
+                      
+                      {/* Time Slots Grid */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px' }}>
+                        {getTimeSlotStatus(form.date).map(({ slot, status, appointment }) => {
+                          const isSelected = form.time === slot
+                          const isPast = status === 'past'
+                          const isClosed = status === 'closed'
+                          const isDisabled = isPast || isClosed
+                          return (
+                            <div
+                              key={slot}
+                              onClick={() => !isDisabled && setForm({...form, time: slot})}
+                              style={{
+                                padding: '10px 6px',
+                                borderRadius: '8px',
+                                fontSize: '0.65rem',
+                                fontWeight: 700,
+                                textAlign: 'center',
+                                cursor: isDisabled ? 'not-allowed' : 'pointer',
+                                background: isSelected ? '#1E293B' : (status === 'occupied' ? '#FEE2E2' : status === 'closed' ? '#FEF3C7' : status === 'past' ? '#E2E8F0' : '#D1FAE5'),
+                                color: isSelected ? 'white' : (status === 'occupied' ? '#DC2626' : status === 'closed' ? '#D97706' : status === 'past' ? '#94A3B8' : '#059669'),
+                                border: `2px solid ${isSelected ? '#1E293B' : (status === 'occupied' ? '#EF4444' : status === 'closed' ? '#F59E0B' : status === 'past' ? '#CBD5E1' : '#10B981')}`,
+                                transition: 'all 0.2s',
+                                boxShadow: isSelected ? '0 4px 12px rgba(0,0,0,0.2)' : 'none',
+                                opacity: isDisabled ? 0.5 : 1,
+                                textDecoration: isPast ? 'line-through' : 'none'
+                              }}
+                              title={isPast ? 'Time has passed' : (isClosed ? 'Clinic closed at 5:00 PM' : (status === 'occupied' ? `${getPatientDisplayName(appointment)} - ${appointment?.service}` : 'Available'))}
+                            >
+                              <div style={{ marginBottom: '2px' }}>{slot}</div>
+                              <div style={{ fontSize: '0.5rem', opacity: 0.8 }}>
+                                {status === 'occupied' ? '✕ Booked' : status === 'closed' ? 'CLOSED' : status === 'past' ? '' : '✓ Available'}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                      
+                      {/* Selected Time Summary */}
+                      {form.time && (() => {
+                        const slotStatus = getTimeSlotStatus(form.date).find(s => s.slot === form.time)
+                        const isClosed = slotStatus?.status === 'closed'
+                        const isPast = slotStatus?.status === 'past'
+                        const isOccupied = slotStatus?.status === 'occupied'
+                        return (
+                          <div style={{ marginTop: '12px', padding: '10px 12px', background: isOccupied ? '#FEE2E2' : isClosed ? '#FEF3C7' : isPast ? '#E2E8F0' : '#D1FAE5', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: isOccupied ? '#DC2626' : isClosed ? '#D97706' : isPast ? '#94A3B8' : '#059669' }}>
+                              {form.date && new Date(form.date + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} at {form.time} - 
+                              {isOccupied ? 'SLOT BOOKED' : isClosed ? 'CLINIC CLOSED' : 'SLOT AVAILABLE'}
+                            </span>
+                          </div>
+                        )
+                      })()}
+                    </>
+                  )}
+                </div>
               </div>
 
               {/* Urgency & Location */}
@@ -486,7 +1211,40 @@ export default function Schedule() {
                 </div>
               )}
 
-              <button type="submit" style={{ width: '100%', padding: '16px', background: 'linear-gradient(135deg, #1E293B, #334155)', color: 'white', border: 'none', borderRadius: '14px', fontWeight: 800, fontSize: '1rem', cursor: 'pointer', boxShadow: '0 4px 14px rgba(30,41,59,0.3)' }}>Create Appointment</button>
+              {(() => {
+                // Check all conditions that block booking
+                const isPast = isPastDate(form.date);
+                const isWeekend = isWeekendDate(form.date);
+                const isAfter5PM = isTodayDate(form.date) && isAfter5PMToday();
+                
+                if (isPast) {
+                  return (
+                    <div style={{ width: '100%', padding: '16px', background: '#FEE2E2', color: '#DC2626', border: '2px solid #FCA5A5', borderRadius: '14px', fontWeight: 800, fontSize: '0.9rem', textAlign: 'center' }}>
+                      Cannot book appointments for past dates
+                    </div>
+                  );
+                }
+                
+                if (isWeekend) {
+                  return (
+                    <div style={{ width: '100%', padding: '16px', background: '#FEF3C7', color: '#D97706', border: '2px solid #FCD34D', borderRadius: '14px', fontWeight: 800, fontSize: '0.9rem', textAlign: 'center' }}>
+                      Cannot book appointments on weekends
+                    </div>
+                  );
+                }
+                
+                if (isAfter5PM) {
+                  return (
+                    <div style={{ width: '100%', padding: '16px', background: '#FEE2E2', color: '#DC2626', border: '2px solid #FCA5A5', borderRadius: '14px', fontWeight: 800, fontSize: '0.9rem', textAlign: 'center' }}>
+                      Cannot book - clinic hours ended (after 5:00 PM)
+                    </div>
+                  );
+                }
+                
+                return (
+                  <button type="submit" disabled={submitting} style={{ width: '100%', padding: '16px', background: submitting ? '#94A3B8' : (isEditing ? 'linear-gradient(135deg, #F59E0B, #D97706)' : 'linear-gradient(135deg, #1E293B, #334155)'), color: 'white', border: 'none', borderRadius: '14px', fontWeight: 800, fontSize: '1rem', cursor: submitting ? 'not-allowed' : 'pointer', boxShadow: '0 4px 14px rgba(30,41,59,0.3)', opacity: submitting ? 0.7 : 1 }}>{submitting ? 'Creating...' : (isEditing ? 'Update Appointment' : 'Create Appointment')}</button>
+                );
+              })()}
             </form>
           </div>
         </div>
@@ -527,6 +1285,242 @@ export default function Schedule() {
                 style={{ flex: 1, padding: '14px', background: '#EF4444', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 700, cursor: 'pointer' }}
               >
                 Save Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 6000, padding: '1rem' }}>
+          <div style={{ background: 'white', borderRadius: '20px', padding: '2rem', maxWidth: '400px', width: '100%', boxShadow: '0 20px 50px rgba(0,0,0,0.3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1.5rem', color: '#EF4444' }}>
+              <FontAwesomeIcon icon={faExclamationTriangle} size="2x" />
+              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900 }}>Delete Appointment?</h3>
+            </div>
+            <p style={{ margin: '0 0 1.5rem', color: '#64748B', fontSize: '0.9rem' }}>
+              Are you sure you want to delete this appointment? This action cannot be undone.
+            </p>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button 
+                onClick={() => { setShowDeleteConfirm(false); setDeletingId(null); }}
+                style={{ flex: 1, padding: '14px', background: '#F1F5F9', color: '#64748B', border: 'none', borderRadius: '12px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleDelete}
+                style={{ flex: 1, padding: '14px', background: '#EF4444', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Date Time Slots Modal - Shows when clicking on a date */}
+      {showDateSlotsModal && selectedCalendarDate && (
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(15, 23, 42, 0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 6000, padding: '1rem' }}>
+          <div style={{ background: 'white', borderRadius: '20px', padding: '1.5rem', maxWidth: '500px', width: '100%', maxHeight: '85vh', overflow: 'auto', boxShadow: '0 20px 50px rgba(0,0,0,0.3)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 900, color: '#1E293B' }}>
+                  {selectedCalendarDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                </h3>
+                <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: '#64748B' }}>
+                  Time Slot Availability
+                </p>
+              </div>
+              <button 
+                onClick={() => { setShowDateSlotsModal(false); setSelectedCalendarDate(null); }}
+                style={{ background: '#F1F5F9', border: 'none', borderRadius: '10px', width: '32px', height: '32px', color: '#64748B', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <FontAwesomeIcon icon={faTimes} />
+              </button>
+            </div>
+            
+            {/* Legend */}
+            <div style={{ display: 'flex', gap: '20px', marginBottom: '1rem', padding: '10px', background: '#F8FAFC', borderRadius: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ width: '16px', height: '16px', borderRadius: '4px', background: '#D1FAE5', border: '1px solid #6EE7B7' }}></div>
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#059669' }}>Available</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ width: '16px', height: '16px', borderRadius: '4px', background: '#FEE2E2', border: '1px solid #FCA5A5' }}></div>
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#DC2626' }}>Booked</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ width: '16px', height: '16px', borderRadius: '4px', background: '#FEF3C7', border: '1px solid #FCD34D' }}></div>
+                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#D97706' }}>Closed</span>
+              </div>
+            </div>
+            
+            {/* Time Slots Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: '1rem' }}>
+              {getTimeSlotStatus(selectedCalendarDate).map(({ slot, status, appointment }) => (
+                <div
+                  key={slot}
+                  style={{
+                    padding: '10px 8px',
+                    borderRadius: '8px',
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    textAlign: 'center',
+                    background: status === 'occupied' ? '#FEE2E2' : status === 'closed' ? '#FEF3C7' : status === 'past' ? '#E2E8F0' : '#D1FAE5',
+                    color: status === 'occupied' ? '#DC2626' : status === 'closed' ? '#D97706' : status === 'past' ? '#94A3B8' : '#059669',
+                    border: `1px solid ${status === 'occupied' ? '#FCA5A5' : status === 'closed' ? '#FCD34D' : status === 'past' ? '#CBD5E1' : '#6EE7B7'}`,
+                    opacity: status === 'past' || status === 'closed' ? 0.6 : 1,
+                    cursor: 'default',
+                  }}
+                >
+                  <div style={{ marginBottom: '2px' }}>{slot}</div>
+                  {status === 'occupied' && appointment && (
+                    <div style={{ fontSize: '0.55rem', fontWeight: 600, opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {getPatientDisplayName(appointment)}
+                    </div>
+                  )}
+                  {status === 'closed' && <div style={{ fontSize: '0.5rem' }}>CLOSED</div>}
+                </div>
+              ))}
+            </div>
+            
+            {/* Summary */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px', background: '#F1F5F9', borderRadius: '10px', marginBottom: '1rem' }}>
+              <div style={{ textAlign: 'center', flex: 1 }}>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#059669' }}>
+                  {getTimeSlotStatus(selectedCalendarDate).filter(s => s.status === 'vacant').length}
+                </div>
+                <div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: 600 }}>Available</div>
+              </div>
+              <div style={{ width: '1px', background: '#E2E8F0' }}></div>
+              <div style={{ textAlign: 'center', flex: 1 }}>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#DC2626' }}>
+                  {getTimeSlotStatus(selectedCalendarDate).filter(s => s.status === 'occupied').length}
+                </div>
+                <div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: 600 }}>Booked</div>
+              </div>
+              <div style={{ width: '1px', background: '#E2E8F0' }}></div>
+              <div style={{ textAlign: 'center', flex: 1 }}>
+                <div style={{ fontSize: '1.5rem', fontWeight: 900, color: '#D97706' }}>
+                  {getTimeSlotStatus(selectedCalendarDate).filter(s => s.status === 'closed').length}
+                </div>
+                <div style={{ fontSize: '0.65rem', color: '#64748B', fontWeight: 600 }}>Closed</div>
+              </div>
+            </div>
+            
+            {/* Past date / 5PM cutoff message */}
+            {(() => {
+              if (!selectedCalendarDate) return null;
+              const today = new Date();
+              today.setHours(0, 0, 0, 0);
+              const checkDate = new Date(selectedCalendarDate);
+              checkDate.setHours(0, 0, 0, 0);
+              if (checkDate < today) {
+                return <div style={{ textAlign: 'center', padding: '10px', background: '#FEE2E2', borderRadius: '8px', marginBottom: '1rem', color: '#DC2626', fontSize: '0.75rem', fontWeight: 600 }}>Cannot book appointments for past dates</div>;
+              }
+              if (checkDate.getTime() === today.getTime()) {
+                const now = new Date();
+                const currentMinutes = now.getHours() * 60 + now.getMinutes();
+                const fivePMMinutes = 17 * 60;
+                if (currentMinutes >= fivePMMinutes) {
+                  return <div style={{ textAlign: 'center', padding: '10px', background: '#FEE2E2', borderRadius: '8px', marginBottom: '1rem', color: '#DC2626', fontSize: '0.75rem', fontWeight: 600 }}>Clinic hours ended. Booking closed for today.</div>;
+                }
+              }
+              return null;
+            })()}
+            
+            {/* Actions */}
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button 
+                onClick={() => { 
+                  setShowDateSlotsModal(false);
+                  closeModal();
+                  setForm(prev => ({
+                    ...prev,
+                    date: selectedCalendarDate ? `${selectedCalendarDate.getFullYear()}-${String(selectedCalendarDate.getMonth() + 1).padStart(2, '0')}-${String(selectedCalendarDate.getDate()).padStart(2, '0')}` : prev.date,
+                    time: '9:00 AM'
+                  }));
+                  setShowModal(true);
+                }}
+                disabled={(() => {
+                  if (!selectedCalendarDate) return true;
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  const checkDate = new Date(selectedCalendarDate);
+                  checkDate.setHours(0, 0, 0, 0);
+                  if (checkDate < today) return true;
+                  if (checkDate.getTime() === today.getTime()) {
+                    const now = new Date();
+                    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+                    const fivePMMinutes = 17 * 60;
+                    if (currentMinutes >= fivePMMinutes) return true;
+                  }
+                  return false;
+                })()}
+                style={{ 
+                  flex: 1, 
+                  padding: '12px', 
+                  background: (() => {
+                    if (!selectedCalendarDate) return '#94A3B8';
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const checkDate = new Date(selectedCalendarDate);
+                    checkDate.setHours(0, 0, 0, 0);
+                    if (checkDate < today) return '#94A3B8';
+                    if (checkDate.getTime() === today.getTime()) {
+                      const now = new Date();
+                      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+                      const fivePMMinutes = 17 * 60;
+                      if (currentMinutes >= fivePMMinutes) return '#94A3B8';
+                    }
+                    return 'linear-gradient(135deg, #1E293B, #334155)';
+                  })(), 
+                  color: 'white', 
+                  border: 'none', 
+                  borderRadius: '10px', 
+                  fontWeight: 700, 
+                  fontSize: '0.85rem', 
+                  cursor: (() => {
+                    if (!selectedCalendarDate) return 'not-allowed';
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const checkDate = new Date(selectedCalendarDate);
+                    checkDate.setHours(0, 0, 0, 0);
+                    if (checkDate < today) return 'not-allowed';
+                    if (checkDate.getTime() === today.getTime()) {
+                      const now = new Date();
+                      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+                      const fivePMMinutes = 17 * 60;
+                      if (currentMinutes >= fivePMMinutes) return 'not-allowed';
+                    }
+                    return 'pointer';
+                  })(),
+                  opacity: (() => {
+                    if (!selectedCalendarDate) return 0.6;
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const checkDate = new Date(selectedCalendarDate);
+                    checkDate.setHours(0, 0, 0, 0);
+                    if (checkDate < today) return 0.6;
+                    if (checkDate.getTime() === today.getTime()) {
+                      const now = new Date();
+                      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+                      const fivePMMinutes = 17 * 60;
+                      if (currentMinutes >= fivePMMinutes) return 0.6;
+                    }
+                    return 1;
+                  })()
+                }}
+              >
+                Book Appointment
+              </button>
+              <button 
+                onClick={() => { setShowDateSlotsModal(false); setSelectedCalendarDate(null); }}
+                style={{ flex: 1, padding: '12px', background: '#F1F5F9', color: '#64748B', border: 'none', borderRadius: '10px', fontWeight: 700, fontSize: '0.85rem', cursor: 'pointer' }}
+              >
+                Close
               </button>
             </div>
           </div>

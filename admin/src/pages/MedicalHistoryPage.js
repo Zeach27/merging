@@ -15,7 +15,8 @@ import {
   faUsers,
   faFileMedical,
   faPlus,
-  faSync
+  faSync,
+  faHeartbeat
 } from "@fortawesome/free-solid-svg-icons"
 import PatientRecordProfile from "../features/medical-history/PatientRecordProfile"
 import axios from "axios"
@@ -38,14 +39,38 @@ const normalizeEntries = (entries, prefix) => (Array.isArray(entries) ? entries 
   id: entry.id || entry._id || `${prefix}-${index}`
 }))
 
+const normalizeCaseRecords = (cases) => {
+  if (!Array.isArray(cases)) return []
+  return cases.map(caseItem => ({
+    ...caseItem,
+    records: {
+      consultations: normalizeEntries(caseItem.records?.consultations || [], 'CON'),
+      prescriptions: normalizeEntries(caseItem.records?.prescriptions || [], 'PRE'),
+      labResults: normalizeEntries(caseItem.records?.labResults || [], 'LAB'),
+      immunizations: normalizeEntries(caseItem.records?.immunizations || [], 'IMM'),
+      referrals: normalizeEntries(caseItem.records?.referrals || [], 'REF'),
+      sputum: normalizeEntries(caseItem.records?.sputum || [], 'SPT'),
+      xray: normalizeEntries(caseItem.records?.xray || [], 'XRAY'),
+      adherence: normalizeEntries(caseItem.records?.adherence || [], 'ADH'),
+      treatment: normalizeEntries(caseItem.records?.treatment || [], 'TRT'),
+      followup: normalizeEntries(caseItem.records?.followup || [], 'FUP'),
+      ultrasound: normalizeEntries(caseItem.records?.ultrasound || [], 'US'),
+      trimester: normalizeEntries(caseItem.records?.trimester || [], 'TM'),
+      maternal: normalizeEntries(caseItem.records?.maternal || [], 'MAT'),
+      bpMonitoring: normalizeEntries(caseItem.records?.bpMonitoring || [], 'BPM'),
+      medication: normalizeEntries(caseItem.records?.medication || [], 'MED'),
+      glucose: normalizeEntries(caseItem.records?.glucose || [], 'GLU'),
+      complications: normalizeEntries(caseItem.records?.complications || [], 'CMP'),
+      growth: normalizeEntries(caseItem.records?.growth || [], 'GRW'),
+      development: normalizeEntries(caseItem.records?.development || [], 'DEV')
+    }
+  }))
+}
+
 const normalizeRecord = (record) => ({
   ...record,
   patientAvatar: record.patientAvatar || getInitials(record.patientName || record.patientId),
-  consultations: normalizeEntries(record.consultations, 'CON'),
-  prescriptions: normalizeEntries(record.prescriptions, 'PRE'),
-  labResults: normalizeEntries(record.labResults, 'LAB'),
-  immunizations: normalizeEntries(record.immunizations, 'IMM'),
-  referrals: normalizeEntries(record.referrals, 'REF')
+  cases: normalizeCaseRecords(record.cases || [])
 })
 
 const mockMedicalRecords = [
@@ -61,42 +86,68 @@ const mockMedicalRecords = [
     knownConditions: "Hypertension",
     allergies: "Penicillin",
     lastVisit: "2024-03-15",
-    consultations: [
+    cases: [
       {
-        id: "CON-001",
-        date: "2024-03-15",
-        chiefComplaint: "Headache and dizziness",
-        diagnosis: "Tension headache, mild hypertension",
-        treatment: "Paracetamol 500mg, Ibuprofen 400mg",
-        notes: "Monitor BP daily. Return if symptoms persist.",
-        bloodPressure: "140/90",
-        temperature: "36.5°C",
-        weight: "65kg"
+        id: "opd",
+        label: "OPD",
+        name: "General OPD",
+        isDefault: true,
+        records: {
+          consultations: [],
+          prescriptions: [],
+          labResults: [],
+          immunizations: [],
+          referrals: []
+        }
       },
       {
-        id: "CON-002",
-        date: "2024-02-10",
-        chiefComplaint: "Follow-up checkup",
-        diagnosis: "Hypertension controlled",
-        treatment: "Continue medication",
-        notes: "BP stable, continue current regimen",
-        bloodPressure: "130/85",
-        temperature: "36.8°C"
+        id: "hypertension",
+        label: "Hypertension",
+        name: "Hypertension Management",
+        isDefault: false,
+        records: {
+          consultations: [
+            {
+              id: "CON-001",
+              date: "2024-03-15",
+              chiefComplaint: "Headache and dizziness",
+              diagnosis: "Tension headache, mild hypertension",
+              treatment: "Paracetamol 500mg, Ibuprofen 400mg",
+              notes: "Monitor BP daily. Return if symptoms persist.",
+              bloodPressure: "140/90",
+              temperature: "36.5°C",
+              weight: "65kg"
+            },
+            {
+              id: "CON-002",
+              date: "2024-02-10",
+              chiefComplaint: "Follow-up checkup",
+              diagnosis: "Hypertension controlled",
+              treatment: "Continue medication",
+              notes: "BP stable, continue current regimen",
+              bloodPressure: "130/85",
+              temperature: "36.8°C"
+            }
+          ],
+          prescriptions: [
+            { id: "PRE-001", medicine: "Amlodipine 5mg", dosage: "1 tablet", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-15" },
+            { id: "PRE-002", medicine: "Paracetamol 500mg", dosage: "2 tablets", frequency: "Every 6 hours", duration: "5 days", datePrescribed: "2024-03-15" }
+          ],
+          labResults: [
+            { id: "LAB-001", testName: "Complete Blood Count", result: "Normal", normalRange: "4.5-11.0", dateOfTest: "2024-03-15", remarks: "Normal" },
+            { id: "LAB-002", testName: "Blood Glucose", result: "95 mg/dL", normalRange: "70-100", dateOfTest: "2024-03-15", remarks: "Normal" }
+          ],
+          immunizations: [
+            { id: "IMM-001", vaccineName: "Influenza Vaccine", dateGiven: "2023-11-01", nextDueDate: "2024-11-01" }
+          ],
+          referrals: [],
+          bpMonitoring: [
+            { id: "BP-001", date: "2024-03-15", systolic: "140", diastolic: "90", remarks: "High" },
+            { id: "BP-002", date: "2024-02-10", systolic: "130", diastolic: "85", remarks: "Normal" }
+          ]
+        }
       }
-    ],
-    prescriptions: [
-      { id: "PRE-001", medicine: "Amlodipine 5mg", dosage: "1 tablet", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-15" },
-      { id: "PRE-002", medicine: "Paracetamol 500mg", dosage: "2 tablets", frequency: "Every 6 hours", duration: "5 days", datePrescribed: "2024-03-15" }
-    ],
-    labResults: [
-      { id: "LAB-001", testName: "Complete Blood Count", result: "Normal", normalRange: "4.5-11.0", dateOfTest: "2024-03-15", remarks: "Normal" },
-      { id: "LAB-002", testName: "Blood Glucose", result: "95 mg/dL", normalRange: "70-100", dateOfTest: "2024-03-15", remarks: "Normal" }
-    ],
-    immunizations: [
-      { id: "IMM-001", vaccineName: "Influenza Vaccine", dateGiven: "2023-11-01", nextDueDate: "2024-11-01" },
-      { id: "IMM-002", vaccineName: "Tetanus Toxoid", dateGiven: "2022-05-15", nextDueDate: "2027-05-15" }
-    ],
-    referrals: []
+    ]
   },
   {
     patientId: "PT-000002",
@@ -110,27 +161,50 @@ const mockMedicalRecords = [
     knownConditions: "Asthma",
     allergies: "Dust",
     lastVisit: "2024-03-12",
-    consultations: [
+    cases: [
       {
-        id: "CON-003",
-        date: "2024-03-12",
-        chiefComplaint: "Cough and colds for 3 days",
-        diagnosis: "Upper Respiratory Infection",
-        treatment: "Amoxicillin 250mg, Paracetamol",
-        notes: "Rest, plenty of fluids. Avoid dusty environment.",
-        bloodPressure: "100/60",
-        temperature: "37.8°C",
-        weight: "35kg"
+        id: "opd",
+        label: "OPD",
+        name: "General OPD",
+        isDefault: true,
+        records: {
+          consultations: [],
+          prescriptions: [],
+          labResults: [],
+          immunizations: [],
+          referrals: []
+        }
+      },
+      {
+        id: "asthma",
+        label: "Asthma",
+        name: "Asthma Management",
+        isDefault: false,
+        records: {
+          consultations: [
+            {
+              id: "CON-003",
+              date: "2024-03-12",
+              chiefComplaint: "Cough and colds for 3 days",
+              diagnosis: "Upper Respiratory Infection",
+              treatment: "Amoxicillin 250mg, Paracetamol",
+              notes: "Rest, plenty of fluids. Avoid dusty environment.",
+              bloodPressure: "100/60",
+              temperature: "37.8°C",
+              weight: "35kg"
+            }
+          ],
+          prescriptions: [
+            { id: "PRE-003", medicine: "Amoxicillin 250mg", dosage: "5ml", frequency: "3x daily", duration: "7 days", datePrescribed: "2024-03-12" }
+          ],
+          labResults: [],
+          immunizations: [
+            { id: "IMM-003", vaccineName: "MMR", dateGiven: "2023-04-10", nextDueDate: null }
+          ],
+          referrals: []
+        }
       }
-    ],
-    prescriptions: [
-      { id: "PRE-003", medicine: "Amoxicillin 250mg", dosage: "5ml", frequency: "3x daily", duration: "7 days", datePrescribed: "2024-03-12" }
-    ],
-    labResults: [],
-    immunizations: [
-      { id: "IMM-003", vaccineName: "MMR", dateGiven: "2023-04-10", nextDueDate: null }
-    ],
-    referrals: []
+    ]
   },
   {
     patientId: "PT-000003",
@@ -144,30 +218,47 @@ const mockMedicalRecords = [
     knownConditions: "First Pregnancy",
     allergies: "None",
     lastVisit: "2024-03-10",
-    consultations: [
+    cases: [
       {
-        id: "CON-004",
-        date: "2024-03-10",
-        chiefComplaint: "Prenatal checkup - 6 months pregnant",
-        diagnosis: "Normal pregnancy, healthy mother and baby",
-        treatment: "Prenatal vitamins, Iron supplement",
-        notes: "Continue prenatal care. Next visit in 4 weeks.",
-        bloodPressure: "110/70",
-        temperature: "36.5°C",
-        weight: "58kg"
+        id: "prenatal",
+        label: "Prenatal",
+        name: "Prenatal Care",
+        isDefault: true,
+        records: {
+          consultations: [
+            {
+              id: "CON-004",
+              date: "2024-03-10",
+              chiefComplaint: "Prenatal checkup - 6 months pregnant",
+              diagnosis: "Normal pregnancy, healthy mother and baby",
+              treatment: "Prenatal vitamins, Iron supplement",
+              notes: "Continue prenatal care. Next visit in 4 weeks.",
+              bloodPressure: "110/70",
+              temperature: "36.5°C",
+              weight: "58kg"
+            }
+          ],
+          prescriptions: [
+            { id: "PRE-004", medicine: "Prenatal Vitamins", dosage: "1 capsule", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-10" },
+            { id: "PRE-005", medicine: "Ferrous Sulfate", dosage: "1 tablet", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-10" }
+          ],
+          labResults: [
+            { id: "LAB-003", testName: "Hemoglobin", result: "11.5 g/dL", normalRange: "12-16", dateOfTest: "2024-03-10", remarks: "Normal" }
+          ],
+          immunizations: [
+            { id: "IMM-004", vaccineName: "Tetanus Toxoid", dateGiven: "2024-02-01", nextDueDate: "2024-08-01" }
+          ],
+          referrals: [],
+          ultrasound: [
+            { id: "US-001", date: "2024-01-15", findings: "Single live fetus, gestational age 20 weeks", remarks: "Normal" }
+          ],
+          trimester: [
+            { id: "TM-001", trimester: "2nd", startDate: "2024-01-01", endDate: "2024-03-31", status: "Completed" },
+            { id: "TM-002", trimester: "3rd", startDate: "2024-04-01", endDate: "2024-06-30", status: "Current" }
+          ]
+        }
       }
-    ],
-    prescriptions: [
-      { id: "PRE-004", medicine: "Prenatal Vitamins", dosage: "1 capsule", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-10" },
-      { id: "PRE-005", medicine: "Ferrous Sulfate", dosage: "1 tablet", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-10" }
-    ],
-    labResults: [
-      { id: "LAB-003", testName: "Hemoglobin", result: "11.5 g/dL", normalRange: "12-16", dateOfTest: "2024-03-10", remarks: "Normal" }
-    ],
-    immunizations: [
-      { id: "IMM-004", vaccineName: "Tetanus Toxoid", dateGiven: "2024-02-01", nextDueDate: "2024-08-01" }
-    ],
-    referrals: []
+    ]
   },
   {
     patientId: "PT-000004",
@@ -181,32 +272,76 @@ const mockMedicalRecords = [
     knownConditions: "Diabetes Type 2, Arthritis",
     allergies: "Sulfa drugs",
     lastVisit: "2024-03-08",
-    consultations: [
+    cases: [
       {
-        id: "CON-005",
-        date: "2024-03-08",
-        chiefComplaint: "Regular checkup for diabetes",
-        diagnosis: "Diabetes controlled, arthritis stable",
-        treatment: "Metformin 500mg, joint supplement",
-        notes: "Continue medication. Monitor blood sugar levels.",
-        bloodPressure: "135/80",
-        temperature: "36.4°C",
-        weight: "70kg"
+        id: "opd",
+        label: "OPD",
+        name: "General OPD",
+        isDefault: true,
+        records: {
+          consultations: [],
+          prescriptions: [],
+          labResults: [],
+          immunizations: [],
+          referrals: []
+        }
+      },
+      {
+        id: "diabetes",
+        label: "Diabetes",
+        name: "Diabetes Management",
+        isDefault: false,
+        records: {
+          consultations: [
+            {
+              id: "CON-005",
+              date: "2024-03-08",
+              chiefComplaint: "Regular checkup for diabetes",
+              diagnosis: "Diabetes controlled, arthritis stable",
+              treatment: "Metformin 500mg, joint supplement",
+              notes: "Continue medication. Monitor blood sugar levels.",
+              bloodPressure: "135/80",
+              temperature: "36.4°C",
+              weight: "70kg"
+            }
+          ],
+          prescriptions: [
+            { id: "PRE-006", medicine: "Metformin 500mg", dosage: "1 tablet", frequency: "Twice daily", duration: "90 days", datePrescribed: "2024-03-08" }
+          ],
+          labResults: [
+            { id: "LAB-004", testName: "HbA1c", result: "6.5%", normalRange: "<5.7", dateOfTest: "2024-03-08", remarks: "Borderline" },
+            { id: "LAB-005", testName: "Fasting Blood Sugar", result: "118 mg/dL", normalRange: "70-100", dateOfTest: "2024-03-08", remarks: "Abnormal" }
+          ],
+          immunizations: [
+            { id: "IMM-005", vaccineName: "Pneumococcal Vaccine", dateGiven: "2023-06-15", nextDueDate: null },
+            { id: "IMM-006", vaccineName: "Influenza Vaccine", dateGiven: "2023-11-01", nextDueDate: "2024-11-01" }
+          ],
+          referrals: [
+            { id: "REF-001", referredTo: "Diabetologist", reason: "Diabetes management", date: "2024-03-08", status: "Pending" }
+          ],
+          glucose: [
+            { id: "GLU-001", date: "2024-03-08", fasting: "118", random: "145", remarks: "Elevated" }
+          ]
+        }
+      },
+      {
+        id: "hypertension",
+        label: "Hypertension",
+        name: "Hypertension Management",
+        isDefault: false,
+        records: {
+          consultations: [],
+          prescriptions: [
+            { id: "PRE-007", medicine: "Amlodipine 10mg", dosage: "1 tablet", frequency: "Once daily", duration: "30 days", datePrescribed: "2024-03-08" }
+          ],
+          labResults: [],
+          immunizations: [],
+          referrals: [],
+          bpMonitoring: [
+            { id: "BP-003", date: "2024-03-08", systolic: "135", diastolic: "80", remarks: "Slightly Elevated" }
+          ]
+        }
       }
-    ],
-    prescriptions: [
-      { id: "PRE-006", medicine: "Metformin 500mg", dosage: "1 tablet", frequency: "Twice daily", duration: "90 days", datePrescribed: "2024-03-08" }
-    ],
-    labResults: [
-      { id: "LAB-004", testName: "HbA1c", result: "6.5%", normalRange: "<5.7", dateOfTest: "2024-03-08", remarks: "Borderline" },
-      { id: "LAB-005", testName: "Fasting Blood Sugar", result: "118 mg/dL", normalRange: "70-100", dateOfTest: "2024-03-08", remarks: "Abnormal" }
-    ],
-    immunizations: [
-      { id: "IMM-005", vaccineName: "Pneumococcal Vaccine", dateGiven: "2023-06-15", nextDueDate: null },
-      { id: "IMM-006", vaccineName: "Influenza Vaccine", dateGiven: "2023-11-01", nextDueDate: "2024-11-01" }
-    ],
-    referrals: [
-      { id: "REF-001", referredTo: "Diabetologist", reason: "Diabetes management", date: "2024-03-08", status: "Pending" }
     ]
   }
 ]
@@ -254,12 +389,41 @@ export default function MedicalHistoryPage() {
     return () => clearTimeout(timer)
   }, [searchQuery])
 
+  const caseCategoryMap = {
+    'Prenatal': ['prenatal'],
+    'TB DOTS': ['tb'],
+    'Immunization': ['vaccination', 'immunization'],
+    'Pediatric': ['pediatric', 'childcare'],
+    'Dental': ['dental'],
+    'Family Planning': ['familyplanning'],
+    'Hypertension': ['hypertension'],
+    'Diabetes': ['diabetes'],
+    'Nutrition': ['nutrition'],
+    'Emergency': ['emergency'],
+    'Senior': ['senior'],
+    'General': ['opd']
+  }
+
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
       const matchSearch =
         r.patientName?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
         r.patientId?.toLowerCase().includes(debouncedSearch.toLowerCase())
-      const matchCategory = categoryFilter === "All" || r.category === categoryFilter
+      
+      let matchCategory = true
+      if (categoryFilter !== "All") {
+        if (categoryFilter === "General") {
+          matchCategory = r.category === "OPD" || !r.cases || r.cases.length === 0
+        } else if (categoryFilter === "Immunization") {
+          matchCategory = (r.cases && r.cases.some(c => caseCategoryMap['Immunization'].includes(c.id)))
+        } else if (caseCategoryMap[categoryFilter]) {
+          const caseIds = caseCategoryMap[categoryFilter]
+          matchCategory = r.category === categoryFilter || (r.cases && r.cases.some(c => caseIds.includes(c.id)))
+        } else {
+          matchCategory = r.category === categoryFilter
+        }
+      }
+      
       const matchFrom = !dateFrom || (r.lastVisit && r.lastVisit >= dateFrom)
       const matchTo = !dateTo || (r.lastVisit && r.lastVisit <= dateTo)
       return matchSearch && matchCategory && matchFrom && matchTo
@@ -283,11 +447,35 @@ export default function MedicalHistoryPage() {
       ...patient,
       patientId: patient.patientId || `PT-${String(Date.now()).slice(-6)}`,
       patientAvatar: patient.patientAvatar || getInitials(patient.patientName || patient.patientId),
-      consultations: patient.consultations || [],
-      prescriptions: patient.prescriptions || [],
-      labResults: patient.labResults || [],
-      immunizations: patient.immunizations || [],
-      referrals: patient.referrals || [],
+      cases: patient.cases || [
+        {
+          id: 'opd',
+          label: 'OPD',
+          name: 'General OPD',
+          isDefault: true,
+          records: {
+            consultations: [],
+            prescriptions: [],
+            labResults: [],
+            immunizations: [],
+            referrals: [],
+            sputum: [],
+            xray: [],
+            adherence: [],
+            treatment: [],
+            followup: [],
+            ultrasound: [],
+            trimester: [],
+            maternal: [],
+            bpMonitoring: [],
+            medication: [],
+            glucose: [],
+            complications: [],
+            growth: [],
+            development: []
+          }
+        }
+      ],
       lastVisit: patient.lastVisit || new Date().toISOString().split('T')[0]
     }
     return axios.post(RECORDS_API + "/add", newPatient).then(async (response) => {
@@ -302,24 +490,48 @@ export default function MedicalHistoryPage() {
     ))
   }, [])
 
-  const addConsultationToRecord = useCallback(async (patientId, consultation) => {
-    await axios.post(`${RECORDS_API}/${patientId}/consultations`, consultation)
-    await fetchMedicalRecords()
+  const addConsultationToRecord = useCallback(async (patientId, caseId, consultation) => {
+    try {
+      console.log("Saving consultation:", patientId, caseId, consultation)
+      const response = await axios.post(`${RECORDS_API}/${patientId}/cases/${caseId}/consultations`, consultation)
+      console.log("Consultation saved:", response.data)
+      await fetchMedicalRecords()
+      return response.data
+    } catch (error) {
+      console.error('Error saving consultation:', error)
+      alert("Could not save consultation. Make sure the backend server is running.")
+      throw error
+    }
   }, [fetchMedicalRecords])
 
-  const addPrescriptionToRecord = useCallback(async (patientId, prescription) => {
-    await axios.post(`${RECORDS_API}/${patientId}/prescriptions`, prescription)
-    await fetchMedicalRecords()
+  const addPrescriptionToRecord = useCallback(async (patientId, caseId, prescription) => {
+    try {
+      await axios.post(`${RECORDS_API}/${patientId}/cases/${caseId}/prescriptions`, prescription)
+      await fetchMedicalRecords()
+    } catch (error) {
+      console.error('Error saving prescription:', error)
+      alert("Could not save prescription. Make sure the backend server is running.")
+    }
   }, [fetchMedicalRecords])
 
-  const addLabResultToRecord = useCallback(async (patientId, result) => {
-    await axios.post(`${RECORDS_API}/${patientId}/lab-results`, result)
-    await fetchMedicalRecords()
+  const addLabResultToRecord = useCallback(async (patientId, caseId, result) => {
+    try {
+      await axios.post(`${RECORDS_API}/${patientId}/cases/${caseId}/lab-results`, result)
+      await fetchMedicalRecords()
+    } catch (error) {
+      console.error('Error saving lab result:', error)
+      alert("Could not save lab result. Make sure the backend server is running.")
+    }
   }, [fetchMedicalRecords])
 
-  const addImmunizationToRecord = useCallback(async (patientId, immunization) => {
-    await axios.post(`${RECORDS_API}/${patientId}/immunizations`, immunization)
-    await fetchMedicalRecords()
+  const addImmunizationToRecord = useCallback(async (patientId, caseId, immunization) => {
+    try {
+      await axios.post(`${RECORDS_API}/${patientId}/cases/${caseId}/immunizations`, immunization)
+      await fetchMedicalRecords()
+    } catch (error) {
+      console.error('Error saving immunization:', error)
+      alert("Could not save immunization. Make sure the backend server is running.")
+    }
   }, [fetchMedicalRecords])
 
   const deletePrescriptionFromRecord = useCallback(async (patientId, id) => {
@@ -341,9 +553,22 @@ export default function MedicalHistoryPage() {
     setSelectedPatientId(patientId)
   }
 
-  const handleBackToList = () => {
+  const handleBackToList = async (patientId = null, targetPatientId = null) => {
     setSelectedPatientId(null)
+    fetchMedicalRecords()
   }
+
+  const addCaseToRecord = useCallback(async (patientId, newCase) => {
+    try {
+      console.log("Adding case to patient:", patientId, newCase)
+      const response = await axios.post(`${RECORDS_API}/${patientId}/cases`, newCase)
+      console.log("Case added successfully:", response.data)
+      await fetchMedicalRecords()
+    } catch (error) {
+      console.error("Error adding case to record:", error)
+      alert("Could not save case. Make sure the backend server is running.")
+    }
+  }, [fetchMedicalRecords])
 
   const openConsultationForm = (patientId, prefill = null) => {
     setSelectedPatientId(patientId)
@@ -354,6 +579,7 @@ export default function MedicalHistoryPage() {
   const handleConsultationSaved = () => {
     setShowConsultationForm(false)
     setPrefillData(null)
+    fetchMedicalRecords()
   }
 
   const handlePatientAdded = (patientId) => {
@@ -405,35 +631,24 @@ export default function MedicalHistoryPage() {
     return fullName.includes(residentSearch.toLowerCase())
   })
 
-  if (selectedPatientId && !showConsultationForm) {
+  if (selectedPatientId) {
     return (
       <Layout title="Medical Records" subtitle="Patient Record Details">
         <PatientRecordProfile 
           patientId={selectedPatientId} 
           record={getPatientRecord(selectedPatientId)}
           onBack={handleBackToList}
+          onBackToPatientList={handleBackToList}
           onAddConsultation={openConsultationForm}
+          onAddConsultationSave={addConsultationToRecord}
           onAddPrescription={addPrescriptionToRecord}
           onAddLabResult={addLabResultToRecord}
           onAddImmunization={addImmunizationToRecord}
           onDeletePrescription={deletePrescriptionFromRecord}
           onDeleteLabResult={deleteLabResultFromRecord}
           onDeleteImmunization={deleteImmunizationFromRecord}
-        />
-      </Layout>
-    )
-  }
-
-  if (showConsultationForm && selectedPatientId) {
-    return (
-      <Layout title="Medical Records" subtitle="Patient Record Details">
-        <PatientRecordProfile 
-          patientId={selectedPatientId} 
-          record={getPatientRecord(selectedPatientId)}
-          onBack={() => setShowConsultationForm(false)}
-          onAddConsultation={openConsultationForm}
-          onAddConsultationSave={addConsultationToRecord}
-          showConsultationForm={true}
+          onAddCase={addCaseToRecord}
+          showConsultationForm={showConsultationForm}
           prefillData={prefillData}
           onConsultationSaved={handleConsultationSaved}
         />
@@ -441,13 +656,20 @@ export default function MedicalHistoryPage() {
     )
   }
 
-  const categories = ['All', 'OPD', 'Prenatal', 'Pediatric', 'Senior', 'Emergency']
+  const categories = ['All', 'General', 'Prenatal', 'Immunization', 'Pediatric', 'Dental', 'Family Planning', 'Senior', 'NCD', 'TB DOTS', 'Nutrition', 'Emergency']
 
   const categoryColors = {
-    OPD: { bg: '#DBEAFE', text: '#1D4ED8', icon: faFileMedical },
+    All: { bg: '#F1F5F9', text: '#64748B', icon: faUsers },
+    General: { bg: '#DBEAFE', text: '#1D4ED8', icon: faFileMedical },
     Prenatal: { bg: '#FCE7F3', text: '#DB2777', icon: faUserInjured },
+    Immunization: { bg: '#EDE9FE', text: '#7C3AED', icon: faSyringe },
     Pediatric: { bg: '#D1FAE5', text: '#059669', icon: faUsers },
-    Senior: { bg: '#FEF3C7', text: '#D97706', icon: faUserInjured },
+    Dental: { bg: '#FEF3C7', text: '#D97706', icon: faUserInjured },
+    'Family Planning': { bg: '#CFFAFE', text: '#0891B2', icon: faUsers },
+    Senior: { bg: '#ECFCCB', text: '#65A30D', icon: faUserInjured },
+    NCD: { bg: '#FEE2E2', text: '#DC2626', icon: faHeartbeat },
+    'TB DOTS': { bg: '#E0E7FF', text: '#4F46E5', icon: faUserInjured },
+    Nutrition: { bg: '#CCFBF1', text: '#0D9488', icon: faUserInjured },
     Emergency: { bg: '#FEE2E2', text: '#DC2626', icon: faUserInjured }
   }
 
@@ -573,28 +795,6 @@ export default function MedicalHistoryPage() {
           <FontAwesomeIcon icon={faSync} style={{ fontSize: '0.85rem', animation: loading ? 'spin 1s linear infinite' : 'none' }} />
           Refresh
         </button>
-        <button
-          onClick={openPatientSelector}
-          style={{
-            background: 'linear-gradient(135deg, #10B981, #059669)',
-            border: 'none',
-            borderRadius: '10px',
-            padding: '0.625rem 1rem',
-            color: 'white',
-            fontWeight: 700,
-            fontSize: '0.8rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 4px 12px rgba(16,185,129,0.3)',
-            whiteSpace: 'nowrap',
-            transition: 'all 0.2s'
-          }}
-        >
-          <FontAwesomeIcon icon={faPlus} style={{ fontSize: '0.85rem' }} />
-          Add Patient
-        </button>
       </div>
 
       {/* Category Filter Pills */}
@@ -605,10 +805,16 @@ export default function MedicalHistoryPage() {
           const isActive = categoryFilter === cat || (cat === 'All' && categoryFilter === 'All')
           const iconMap = {
             'All': faUsers,
-            'OPD': faFileMedical,
+            'General': faFileMedical,
             'Prenatal': faUserInjured,
+            'Immunization': faSyringe,
             'Pediatric': faUsers,
+            'Dental': faUserInjured,
+            'Family Planning': faUsers,
             'Senior': faUserInjured,
+            'NCD': faHeartbeat,
+            'TB DOTS': faUserInjured,
+            'Nutrition': faUserInjured,
             'Emergency': faUserInjured
           }
           return (
@@ -676,7 +882,7 @@ export default function MedicalHistoryPage() {
             No patient records found
           </h3>
           <p style={{ margin: 0, color: '#94A3B8', fontWeight: 500 }}>
-            {searchQuery || categoryFilter !== "All" ? "Try adjusting your search or filters" : "Add patients using the Add Patient button"}
+            {searchQuery || categoryFilter !== "All" ? "Try adjusting your search or filters" : "No medical records available yet"}
           </p>
         </div>
       ) : (
@@ -778,6 +984,25 @@ export default function MedicalHistoryPage() {
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400E' }}>{formatDate(record.lastVisit)}</span>
                   </div>
 
+                  {record.cases && record.cases.length > 0 && (
+                    <div style={{ marginBottom: '1rem' }}>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                        {record.cases.map(caseItem => (
+                          <span key={caseItem.id} style={{
+                            padding: '4px 10px',
+                            borderRadius: '12px',
+                            fontSize: '0.65rem',
+                            fontWeight: 700,
+                            background: '#E0E7FF',
+                            color: '#4F46E5'
+                          }}>
+                            {caseItem.label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <button
                     onClick={(e) => { e.stopPropagation(); handleViewRecord(record.patientId) }}
                     style={{
@@ -798,7 +1023,30 @@ export default function MedicalHistoryPage() {
                     }}
                   >
                     <FontAwesomeIcon icon={faEye} />
-                    View Full Record
+                    View Record
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); { handleViewRecord(record.patientId) } }}
+                    style={{
+                      width: '100%',
+                      padding: '0.75rem',
+                      background: 'linear-gradient(135deg, #10B981, #059669)',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '12px',
+                      fontWeight: 700,
+                      fontSize: '0.8rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      boxShadow: '0 4px 12px rgba(16,185,129,0.3)',
+                      marginTop: '8px'
+                    }}
+                  >
+                    <FontAwesomeIcon icon={faPlus} />
+                    Add New Cases
                   </button>
                 </div>
               </div>

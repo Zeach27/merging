@@ -44,6 +44,41 @@ const MedicationLogSchema = new mongoose.Schema({
     remarks: String
 }, { _id: true });
 
+const PediatricDataSchema = new mongoose.Schema({
+    school: String,
+    grade: String,
+    guardianName: String,
+    guardianRelation: String,
+    guardianPhone: String,
+    birthWeight: String,
+    immunizationStatus: { type: String, enum: ['Complete', 'Partial', 'Not Started', 'Overdue'], default: 'Complete' }
+}, { _id: true });
+
+const SeniorDataSchema = new mongoose.Schema({
+    philhealth: String,
+    seniorCitizenId: String,
+    pension: String,
+    oscaId: String
+}, { _id: true });
+
+const NCDDataSchema = new mongoose.Schema({
+    hypertensionStage: { type: String, enum: ['Normal', 'Elevated', 'Stage 1 Hypertension', 'Stage 2 Hypertension', 'Hypertensive Crisis'], default: 'Normal' },
+    diabetesType: { type: String, enum: ['Type 1', 'Type 2', 'Gestational', 'Pre-diabetic'], default: 'Type 2' },
+    lastHbA1c: String,
+    lastFastingGlucose: String,
+    lastLDL: String,
+    medication: String,
+    complications: String
+}, { _id: true });
+
+const FamilyPlanningDataSchema = new mongoose.Schema({
+    method: String,
+    lastCheckup: Date,
+    nextFollowUp: Date,
+    sideEffects: String,
+    partnerInvolved: { type: String, enum: ['Yes', 'No'], default: 'No' }
+}, { _id: true });
+
 const PatientSchema = new mongoose.Schema({
     patientId: { type: String, unique: true },
     name: { type: String, required: true },
@@ -94,6 +129,10 @@ const PatientSchema = new mongoose.Schema({
         visitHistory: [PrenatalVisitSchema],
         medicationLogs: [MedicationLogSchema]
     },
+    pediatricData: PediatricDataSchema,
+    seniorData: SeniorDataSchema,
+    ncdData: NCDDataSchema,
+    familyPlanningData: FamilyPlanningDataSchema,
     status: { type: String, enum: ['Active', 'Inactive', 'Transferred', 'Deceased'], default: 'Active' }
 }, { timestamps: true });
 

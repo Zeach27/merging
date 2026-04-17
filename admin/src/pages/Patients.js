@@ -42,6 +42,8 @@ export default function Patients() {
   const [isEditing, setIsEditing] = useState(false);
   const [currentPatientId, setCurrentPatientId] = useState(null);
   const [viewPatient, setViewPatient] = useState(null);
+  const [searchSuggestions, setSearchSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   
   // Toggle states for medical sections (hidden by default)
   const [showMedicalHistory, setShowMedicalHistory] = useState(false);
@@ -50,7 +52,7 @@ export default function Patients() {
   const [showMedications, setShowMedications] = useState(false);
   
   const [formData, setFormData] = useState({
-    patientId: `PAT-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`,
+    patientId: `PAT-${new Date().getFullYear()}-0001`,
     name: "",
     birthdate: "",
     age: "",
@@ -90,7 +92,30 @@ export default function Patients() {
     tbAdherencePercent: "",
     tbNextVisitDate: "",
     tbNextVisitTime: "",
-    tbNextVisitLocation: ""
+    tbNextVisitLocation: "",
+    pediatricSchool: "",
+    pediatricGrade: "",
+    pediatricGuardianName: "",
+    pediatricGuardianRelation: "",
+    pediatricGuardianPhone: "",
+    pediatricBirthWeight: "",
+    pediatricImmunizationStatus: "Complete",
+    seniorPhilhealth: "",
+    seniorSeniorCitizenId: "",
+    seniorPension: "",
+    seniorOscaId: "",
+    ncdHypertensionStage: "Normal",
+    ncdDiabetesType: "Type 2",
+    ncdLastHbA1c: "",
+    ncdLastFastingGlucose: "",
+    ncdLastLDL: "",
+    ncdMedication: "",
+    ncdComplications: "",
+    fpMethod: "",
+    fpLastCheckup: "",
+    fpNextFollowUp: "",
+    fpSideEffects: "",
+    fpPartnerInvolved: "No"
   });
 
   const [newCondition, setNewCondition] = useState({ condition: "", diagnosedDate: "", notes: "", status: "Active" });
@@ -171,6 +196,37 @@ export default function Patients() {
       nextVisitTime: formData.tbNextVisitTime.trim(),
       nextVisitLocation: formData.tbNextVisitLocation.trim(),
       visitHistory: tbVisitHistory
+    },
+    pediatricData: {
+      school: formData.pediatricSchool.trim(),
+      grade: formData.pediatricGrade.trim(),
+      guardianName: formData.pediatricGuardianName.trim(),
+      guardianRelation: formData.pediatricGuardianRelation.trim(),
+      guardianPhone: formData.pediatricGuardianPhone.trim(),
+      birthWeight: formData.pediatricBirthWeight.trim(),
+      immunizationStatus: formData.pediatricImmunizationStatus
+    },
+    seniorData: {
+      philhealth: formData.seniorPhilhealth.trim(),
+      seniorCitizenId: formData.seniorSeniorCitizenId.trim(),
+      pension: formData.seniorPension.trim(),
+      oscaId: formData.seniorOscaId.trim()
+    },
+    ncdData: {
+      hypertensionStage: formData.ncdHypertensionStage,
+      diabetesType: formData.ncdDiabetesType,
+      lastHbA1c: formData.ncdLastHbA1c.trim(),
+      lastFastingGlucose: formData.ncdLastFastingGlucose.trim(),
+      lastLDL: formData.ncdLastLDL.trim(),
+      medication: formData.ncdMedication.trim(),
+      complications: formData.ncdComplications.trim()
+    },
+    familyPlanningData: {
+      method: formData.fpMethod,
+      lastCheckup: formData.fpLastCheckup || null,
+      nextFollowUp: formData.fpNextFollowUp || null,
+      sideEffects: formData.fpSideEffects.trim(),
+      partnerInvolved: formData.fpPartnerInvolved
     }
     });
   };
@@ -194,6 +250,26 @@ export default function Patients() {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     
+    if (name === "name") {
+      const query = value.trim();
+      setFormData({ ...formData, name: value });
+      
+      if (query.length >= 2) {
+        const suggestions = patients.filter(p => {
+          const nameMatch = p.name?.toLowerCase().includes(query.toLowerCase());
+          const idMatch = p.patientId?.toLowerCase().includes(query.toLowerCase());
+          const addressMatch = p.address?.toLowerCase().includes(query.toLowerCase());
+          return nameMatch || idMatch || addressMatch;
+        }).slice(0, 5);
+        
+        setSearchSuggestions(suggestions);
+        setShowSuggestions(suggestions.length > 0);
+      } else {
+        setSearchSuggestions([]);
+        setShowSuggestions(false);
+      }
+    }
+    
     // Auto-calculate age from birthdate
     if (name === "birthdate" && value) {
       const birthDate = new Date(value);
@@ -204,74 +280,20 @@ export default function Patients() {
         age--;
       }
       setFormData({ ...formData, birthdate: value, age: age.toString() });
-    } else {
+    } else if (name !== "name") {
       setFormData({ ...formData, [name]: value });
     }
   };
 
-  const openAddModal = () => {
-    setIsEditing(false);
-    setFormData({
-      patientId: `PAT-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`,
-      name: "",
-      birthdate: "",
-      age: "",
-      gender: "Male",
-      civilStatus: "Single",
-      address: "",
-      barangay: "",
-      purok: "",
-      category: "OPD",
-      bp: "",
-      bloodSugar: "",
-      weight: "",
-      height: "",
-      contact: "",
-      bloodType: "Unknown",
-      status: "Active",
-      emergencyContactName: "",
-      emergencyContactRelation: "",
-      emergencyContactPhone: "",
-      medicalHistory: [],
-      allergies: [],
-      surgeries: [],
-      medications: [],
-      lastVisit: "",
-      prenatalGestationalWeek: "",
-      prenatalTrimester: "2nd Trimester",
-      prenatalDueDate: "",
-      prenatalRiskLevel: "Low Risk",
-      prenatalProgressPercent: "",
-      prenatalBabyInsight: "",
-      prenatalNextVisitDate: "",
-      prenatalNextVisitTime: "",
-      prenatalNextVisitLocation: "",
-      tbTreatmentStartDate: "",
-      tbTreatmentPhase: "Intensive",
-      tbRegimen: "",
-      tbAdherencePercent: "",
-      tbNextVisitDate: "",
-      tbNextVisitTime: "",
-      tbNextVisitLocation: ""
-    });
-    setNewCondition({ condition: "", diagnosedDate: "", notes: "", status: "Active" });
-    setNewAllergy({ allergen: "", reaction: "", severity: "Moderate" });
-    setNewSurgery({ procedure: "", date: "", hospital: "", notes: "" });
-    setNewMedication({ name: "", dosage: "", frequency: "", startDate: "", prescribedBy: "", status: "Active" });
-    setIsModalOpen(true);
-  };
-
-  const openEditModal = (patient) => {
-    setIsEditing(true);
-    setCurrentPatientId(patient._id);
-    
+  const selectSuggestion = (patient) => {
     let bDate = "";
     if (patient.birthdate) {
       bDate = new Date(patient.birthdate).toISOString().split('T')[0];
     }
-
+    
     setFormData({
-      patientId: patient.patientId || `PAT-${new Date().getFullYear()}-00000`,
+      ...formData,
+      patientId: patient.patientId || formData.patientId,
       name: patient.name || "",
       birthdate: bDate,
       age: patient.age || "",
@@ -311,7 +333,202 @@ export default function Patients() {
       tbAdherencePercent: patient.tbDotsData?.adherencePercent ?? "",
       tbNextVisitDate: patient.tbDotsData?.nextVisitDate ? new Date(patient.tbDotsData.nextVisitDate).toISOString().split('T')[0] : "",
       tbNextVisitTime: patient.tbDotsData?.nextVisitTime || "",
-      tbNextVisitLocation: patient.tbDotsData?.nextVisitLocation || ""
+      tbNextVisitLocation: patient.tbDotsData?.nextVisitLocation || "",
+      pediatricSchool: patient.pediatricData?.school || "",
+      pediatricGrade: patient.pediatricData?.grade || "",
+      pediatricGuardianName: patient.pediatricData?.guardianName || "",
+      pediatricGuardianRelation: patient.pediatricData?.guardianRelation || "",
+      pediatricGuardianPhone: patient.pediatricData?.guardianPhone || "",
+      pediatricBirthWeight: patient.pediatricData?.birthWeight || "",
+      pediatricImmunizationStatus: patient.pediatricData?.immunizationStatus || "Complete",
+      seniorPhilhealth: patient.seniorData?.philhealth || "",
+      seniorSeniorCitizenId: patient.seniorData?.seniorCitizenId || "",
+      seniorPension: patient.seniorData?.pension || "",
+      seniorOscaId: patient.seniorData?.oscaId || "",
+      ncdHypertensionStage: patient.ncdData?.hypertensionStage || "Normal",
+      ncdDiabetesType: patient.ncdData?.diabetesType || "Type 2",
+      ncdLastHbA1c: patient.ncdData?.lastHbA1c || "",
+      ncdLastFastingGlucose: patient.ncdData?.lastFastingGlucose || "",
+      ncdLastLDL: patient.ncdData?.lastLDL || "",
+      ncdMedication: patient.ncdData?.medication || "",
+      ncdComplications: patient.ncdData?.complications || "",
+      fpMethod: patient.familyPlanningData?.method || "",
+      fpLastCheckup: patient.familyPlanningData?.lastCheckup ? new Date(patient.familyPlanningData.lastCheckup).toISOString().split('T')[0] : "",
+      fpNextFollowUp: patient.familyPlanningData?.nextFollowUp ? new Date(patient.familyPlanningData.nextFollowUp).toISOString().split('T')[0] : "",
+      fpSideEffects: patient.familyPlanningData?.sideEffects || "",
+      fpPartnerInvolved: patient.familyPlanningData?.partnerInvolved || "No"
+    });
+    
+    setSearchSuggestions([]);
+    setShowSuggestions(false);
+  };
+
+  const openAddModal = () => {
+    setIsEditing(false);
+    
+    const year = new Date().getFullYear();
+    const yearPrefix = `PAT-${year}-`;
+    let nextNumber = 1;
+    
+    patients.forEach(patient => {
+      if (patient.patientId && patient.patientId.startsWith(yearPrefix)) {
+        const numStr = patient.patientId.replace(yearPrefix, '');
+        const num = parseInt(numStr, 10);
+        if (!isNaN(num) && num >= nextNumber) {
+          nextNumber = num + 1;
+        }
+      }
+    });
+    
+    const nextPatientId = `${yearPrefix}${String(nextNumber).padStart(4, '0')}`;
+    
+    setFormData({
+      patientId: nextPatientId,
+      name: "",
+      birthdate: "",
+      age: "",
+      gender: "Male",
+      civilStatus: "Single",
+      address: "",
+      barangay: "",
+      purok: "",
+      category: "OPD",
+      bp: "",
+      bloodSugar: "",
+      weight: "",
+      height: "",
+      contact: "",
+      bloodType: "Unknown",
+      status: "Active",
+      emergencyContactName: "",
+      emergencyContactRelation: "",
+      emergencyContactPhone: "",
+      medicalHistory: [],
+      allergies: [],
+      surgeries: [],
+      medications: [],
+      lastVisit: "",
+      prenatalGestationalWeek: "",
+      prenatalTrimester: "2nd Trimester",
+      prenatalDueDate: "",
+      prenatalRiskLevel: "Low Risk",
+      prenatalProgressPercent: "",
+      prenatalBabyInsight: "",
+      prenatalNextVisitDate: "",
+      prenatalNextVisitTime: "",
+      prenatalNextVisitLocation: "",
+      tbTreatmentStartDate: "",
+      tbTreatmentPhase: "Intensive",
+      tbRegimen: "",
+      tbAdherencePercent: "",
+      tbNextVisitDate: "",
+      tbNextVisitTime: "",
+      tbNextVisitLocation: "",
+      pediatricSchool: "",
+      pediatricGrade: "",
+      pediatricGuardianName: "",
+      pediatricGuardianRelation: "",
+      pediatricGuardianPhone: "",
+      pediatricBirthWeight: "",
+      pediatricImmunizationStatus: "Complete",
+      seniorPhilhealth: "",
+      seniorSeniorCitizenId: "",
+      seniorPension: "",
+      seniorOscaId: "",
+      ncdHypertensionStage: "Normal",
+      ncdDiabetesType: "Type 2",
+      ncdLastHbA1c: "",
+      ncdLastFastingGlucose: "",
+      ncdLastLDL: "",
+      ncdMedication: "",
+      ncdComplications: "",
+      fpMethod: "",
+      fpLastCheckup: "",
+      fpNextFollowUp: "",
+      fpSideEffects: "",
+      fpPartnerInvolved: "No"
+    });
+    setNewCondition({ condition: "", diagnosedDate: "", notes: "", status: "Active" });
+    setNewAllergy({ allergen: "", reaction: "", severity: "Moderate" });
+    setNewSurgery({ procedure: "", date: "", hospital: "", notes: "" });
+    setNewMedication({ name: "", dosage: "", frequency: "", startDate: "", prescribedBy: "", status: "Active" });
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (patient) => {
+    setIsEditing(true);
+    setCurrentPatientId(patient._id);
+    
+    let bDate = "";
+    if (patient.birthdate) {
+      bDate = new Date(patient.birthdate).toISOString().split('T')[0];
+    }
+
+    setFormData({
+      patientId: patient.patientId || `PAT-${new Date().getFullYear()}-0000`,
+      name: patient.name || "",
+      birthdate: bDate,
+      age: patient.age || "",
+      gender: patient.gender || "Male",
+      civilStatus: patient.civilStatus || "Single",
+      address: patient.address || "",
+      barangay: patient.barangay || "",
+      purok: patient.purok || "",
+      contact: patient.contact || "",
+      bloodType: patient.bloodType || "Unknown",
+      category: patient.category || "OPD",
+      bp: patient.bp || "",
+      bloodSugar: patient.bloodSugar || "",
+      weight: patient.weight || "",
+      height: patient.height || "",
+      lastVisit: patient.lastVisit || "",
+      status: patient.status || "Active",
+      emergencyContactName: patient.emergencyContact?.name || "",
+      emergencyContactRelation: patient.emergencyContact?.relation || "",
+      emergencyContactPhone: patient.emergencyContact?.phone || "",
+      medicalHistory: Array.isArray(patient.medicalHistory) ? patient.medicalHistory : [],
+      allergies: Array.isArray(patient.allergies) ? patient.allergies : [],
+      surgeries: Array.isArray(patient.surgeries) ? patient.surgeries : [],
+      medications: Array.isArray(patient.medications) ? patient.medications : [],
+      prenatalGestationalWeek: patient.prenatalData?.gestationalWeek ?? "",
+      prenatalTrimester: patient.prenatalData?.trimester || "2nd Trimester",
+      prenatalDueDate: patient.prenatalData?.dueDate ? new Date(patient.prenatalData.dueDate).toISOString().split('T')[0] : "",
+      prenatalRiskLevel: patient.prenatalData?.riskLevel || "Low Risk",
+      prenatalProgressPercent: patient.prenatalData?.progressPercent ?? "",
+      prenatalBabyInsight: patient.prenatalData?.babyInsight || "",
+      prenatalNextVisitDate: patient.prenatalData?.nextVisitDate ? new Date(patient.prenatalData.nextVisitDate).toISOString().split('T')[0] : "",
+      prenatalNextVisitTime: patient.prenatalData?.nextVisitTime || "",
+      prenatalNextVisitLocation: patient.prenatalData?.nextVisitLocation || "",
+      tbTreatmentStartDate: patient.tbDotsData?.treatmentStartDate ? new Date(patient.tbDotsData.treatmentStartDate).toISOString().split('T')[0] : "",
+      tbTreatmentPhase: patient.tbDotsData?.treatmentPhase || "Intensive",
+      tbRegimen: patient.tbDotsData?.regimen || "",
+      tbAdherencePercent: patient.tbDotsData?.adherencePercent ?? "",
+      tbNextVisitDate: patient.tbDotsData?.nextVisitDate ? new Date(patient.tbDotsData.nextVisitDate).toISOString().split('T')[0] : "",
+      tbNextVisitTime: patient.tbDotsData?.nextVisitTime || "",
+      tbNextVisitLocation: patient.tbDotsData?.nextVisitLocation || "",
+      pediatricSchool: patient.pediatricData?.school || "",
+      pediatricGrade: patient.pediatricData?.grade || "",
+      pediatricGuardianName: patient.pediatricData?.guardianName || "",
+      pediatricGuardianRelation: patient.pediatricData?.guardianRelation || "",
+      pediatricGuardianPhone: patient.pediatricData?.guardianPhone || "",
+      pediatricBirthWeight: patient.pediatricData?.birthWeight || "",
+      pediatricImmunizationStatus: patient.pediatricData?.immunizationStatus || "Complete",
+      seniorPhilhealth: patient.seniorData?.philhealth || "",
+      seniorSeniorCitizenId: patient.seniorData?.seniorCitizenId || "",
+      seniorPension: patient.seniorData?.pension || "",
+      seniorOscaId: patient.seniorData?.oscaId || "",
+      ncdHypertensionStage: patient.ncdData?.hypertensionStage || "Normal",
+      ncdDiabetesType: patient.ncdData?.diabetesType || "Type 2",
+      ncdLastHbA1c: patient.ncdData?.lastHbA1c || "",
+      ncdLastFastingGlucose: patient.ncdData?.lastFastingGlucose || "",
+      ncdLastLDL: patient.ncdData?.lastLDL || "",
+      ncdMedication: patient.ncdData?.medication || "",
+      ncdComplications: patient.ncdData?.complications || "",
+      fpMethod: patient.familyPlanningData?.method || "",
+      fpLastCheckup: patient.familyPlanningData?.lastCheckup ? new Date(patient.familyPlanningData.lastCheckup).toISOString().split('T')[0] : "",
+      fpNextFollowUp: patient.familyPlanningData?.nextFollowUp ? new Date(patient.familyPlanningData.nextFollowUp).toISOString().split('T')[0] : "",
+      fpSideEffects: patient.familyPlanningData?.sideEffects || "",
+      fpPartnerInvolved: patient.familyPlanningData?.partnerInvolved || "No"
     });
     setNewCondition({ condition: "", diagnosedDate: "", notes: "", status: "Active" });
     setNewAllergy({ allergen: "", reaction: "", severity: "Moderate" });
@@ -388,6 +605,17 @@ export default function Patients() {
 
       if (missingTb.length > 0) {
         alert(`Please complete TB DOTS fields: ${missingTb.join(", ")}`);
+        return;
+      }
+    }
+
+    if (formData.category === "Family Planning") {
+      const missingFP = [];
+      if (!formData.fpMethod) missingFP.push("Contraceptive Method");
+      if (!formData.fpLastCheckup) missingFP.push("Last Checkup Date");
+
+      if (missingFP.length > 0) {
+        alert(`Please complete Family Planning fields: ${missingFP.join(", ")}`);
         return;
       }
     }
@@ -647,14 +875,81 @@ const filteredPatients = patients.filter(p => {
                   </h4>
                 </div>
 
-                <div>
-                  <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>SYSTEM ID (AUTO)</label>
-                  <input readOnly value={formData.patientId} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#F8FAFC', outline: 'none', fontWeight: 800, color: '#4169E1' }} />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>LEGAL FULL NAME *</label>
-                  <input required name="name" value={formData.name} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="e.g. Juan Dela Cruz" />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1rem', gridColumn: '1 / -1' }}>
+                  <div>
+                    <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>SYSTEM ID (AUTO)</label>
+                    <input readOnly value={formData.patientId} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', background: '#F8FAFC', outline: 'none', fontWeight: 800, color: '#4169E1' }} />
+                  </div>
+                  <div style={{ position: 'relative' }}>
+                    <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>LEGAL FULL NAME *</label>
+                    <input 
+                      required 
+                      name="name" 
+                      value={formData.name} 
+                      onChange={handleInputChange}
+                      onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                      onFocus={() => formData.name.length >= 2 && setShowSuggestions(searchSuggestions.length > 0)}
+                      style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600, boxSizing: 'border-box' }} 
+                      placeholder="Search or enter name..." 
+                    />
+                    {showSuggestions && searchSuggestions.length > 0 && (
+                    <div style={{ 
+                      position: 'absolute', 
+                      top: '100%', 
+                      left: 0, 
+                      right: 0, 
+                      background: 'white', 
+                      border: '1px solid #E2E8F0', 
+                      borderRadius: '12px', 
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.15)', 
+                      zIndex: 100,
+                      maxHeight: '300px',
+                      overflowY: 'auto',
+                      marginTop: '4px'
+                    }}>
+                      <div style={{ padding: '8px 12px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', fontSize: '0.65rem', fontWeight: 800, color: '#64748B' }}>
+                        EXISTING PATIENTS FOUND
+                      </div>
+                      {searchSuggestions.map((patient, index) => (
+                        <div 
+                          key={patient._id || index}
+                          onClick={() => selectSuggestion(patient)}
+                          style={{ 
+                            padding: '12px 16px', 
+                            cursor: 'pointer', 
+                            borderBottom: '1px solid #F1F5F9',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '12px'
+                          }}
+                          onMouseEnter={(e) => e.currentTarget.style.background = '#F8FAFC'}
+                          onMouseLeave={(e) => e.currentTarget.style.background = 'white'}
+                        >
+                          <div style={{ 
+                            width: '36px', height: '36px', borderRadius: '50%', 
+                            background: patient.gender === 'Female' ? '#FDF2F8' : '#EFF6FF', 
+                            color: patient.gender === 'Female' ? '#EC4899' : '#3B82F6', 
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', flexShrink: 0
+                          }}>
+                            <FontAwesomeIcon icon={faUserInjured} />
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1E293B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {patient.name}
+                            </div>
+                            <div style={{ fontSize: '0.7rem', color: '#64748B', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                              <span style={{ color: '#4169E1', fontWeight: 600 }}>{patient.patientId}</span>
+                              <span>•</span>
+                              <span>{patient.age} yrs</span>
+                              <span>•</span>
+                              <span>{patient.category}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  </div>
                 </div>
 
                 <div>
@@ -851,6 +1146,203 @@ const filteredPatients = patients.filter(p => {
                     <div>
                       <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>VISIT LOCATION</label>
                       <input name="tbNextVisitLocation" value={formData.tbNextVisitLocation} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="Brgy. Health Center" />
+                    </div>
+                  </>
+                )}
+
+                {formData.category === 'Pediatric' && (
+                  <>
+                    <div style={{ gridColumn: '1 / -1', marginTop: '0.75rem' }}>
+                      <h4 style={{ margin: 0, fontSize: '0.8rem', fontWeight: 800, color: '#0891B2', background: '#CFFAFE', border: '1px solid #A5F3FC', borderRadius: '10px', padding: '10px 12px' }}>
+                        Pediatric Information
+                      </h4>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>SCHOOL NAME</label>
+                      <input name="pediatricSchool" value={formData.pediatricSchool} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="School or Daycare" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>GRADE / YEAR LEVEL</label>
+                      <input name="pediatricGrade" value={formData.pediatricGrade} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="Nursery, K, 1-6" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>BIRTH WEIGHT (kg)</label>
+                      <input name="pediatricBirthWeight" value={formData.pediatricBirthWeight} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="e.g. 3.2" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>IMMUNIZATION STATUS</label>
+                      <select name="pediatricImmunizationStatus" value={formData.pediatricImmunizationStatus} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="Complete">Complete</option>
+                        <option value="Partial">Partial</option>
+                        <option value="Not Started">Not Started</option>
+                        <option value="Overdue">Overdue</option>
+                      </select>
+                    </div>
+
+                    <div style={{ gridColumn: '1 / -1', marginTop: '0.5rem' }}>
+                      <h5 style={{ margin: '0 0 0.75rem 0', fontSize: '0.75rem', fontWeight: 800, color: '#64748B' }}>PARENT / GUARDIAN INFO</h5>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>GUARDIAN NAME</label>
+                      <input name="pediatricGuardianName" value={formData.pediatricGuardianName} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="Parent/Guardian full name" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>RELATION</label>
+                      <input name="pediatricGuardianRelation" value={formData.pediatricGuardianRelation} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="Mother, Father, Guardian" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>GUARDIAN PHONE</label>
+                      <input name="pediatricGuardianPhone" value={formData.pediatricGuardianPhone} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="09XX XXX XXXX" />
+                    </div>
+                  </>
+                )}
+
+                {formData.category === 'Senior' && (
+                  <>
+                    <div style={{ gridColumn: '1 / -1', marginTop: '0.75rem' }}>
+                      <h4 style={{ margin: 0, fontSize: '0.8rem', fontWeight: 800, color: '#6B7280', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: '10px', padding: '10px 12px' }}>
+                        Senior Citizen Information
+                      </h4>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>PHILHEALTH NUMBER</label>
+                      <input name="seniorPhilhealth" value={formData.seniorPhilhealth} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="12-digit number" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>SENIOR CITIZEN ID</label>
+                      <input name="seniorSeniorCitizenId" value={formData.seniorSeniorCitizenId} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="SC-XXXX-XXXXX" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>OSCA ID</label>
+                      <input name="seniorOscaId" value={formData.seniorOscaId} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="OSCA registration number" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>PENSION / BENEFITS</label>
+                      <select name="seniorPension" value={formData.seniorPension} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="">Select...</option>
+                        <option value="Social Pension">Social Pension</option>
+                        <option value="GSIS Pension">GSIS Pension</option>
+                        <option value="SSS Pension">SSS Pension</option>
+                        <option value="Private Pension">Private Pension</option>
+                        <option value="None">None</option>
+                      </select>
+                    </div>
+                  </>
+                )}
+
+                {formData.category === 'NCD' && (
+                  <>
+                    <div style={{ gridColumn: '1 / -1', marginTop: '0.75rem' }}>
+                      <h4 style={{ margin: 0, fontSize: '0.8rem', fontWeight: 800, color: '#DC2626', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '10px', padding: '10px 12px' }}>
+                        NCD Monitoring (Hypertension/Diabetes)
+                      </h4>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>HYPERTENSION STAGE</label>
+                      <select name="ncdHypertensionStage" value={formData.ncdHypertensionStage} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="Normal">Normal</option>
+                        <option value="Elevated">Elevated</option>
+                        <option value="Stage 1 Hypertension">Stage 1 Hypertension</option>
+                        <option value="Stage 2 Hypertension">Stage 2 Hypertension</option>
+                        <option value="Hypertensive Crisis">Hypertensive Crisis</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>DIABETES TYPE</label>
+                      <select name="ncdDiabetesType" value={formData.ncdDiabetesType} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="Type 1">Type 1</option>
+                        <option value="Type 2">Type 2</option>
+                        <option value="Gestational">Gestational</option>
+                        <option value="Pre-diabetic">Pre-diabetic</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>LAST HbA1c (%)</label>
+                      <input name="ncdLastHbA1c" value={formData.ncdLastHbA1c} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="e.g. 6.5" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>FASTING GLUCOSE (mg/dL)</label>
+                      <input name="ncdLastFastingGlucose" value={formData.ncdLastFastingGlucose} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="e.g. 100" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>LAST LDL (mg/dL)</label>
+                      <input name="ncdLastLDL" value={formData.ncdLastLDL} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="e.g. 130" />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>CURRENT MEDICATION</label>
+                      <input name="ncdMedication" value={formData.ncdMedication} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} placeholder="e.g. Metformin 500mg, Amlodipine 5mg" />
+                    </div>
+
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>COMPLICATIONS / REMARKS</label>
+                      <textarea name="ncdComplications" value={formData.ncdComplications} onChange={handleInputChange} rows="2" style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600, resize: 'vertical' }} placeholder="Any complications or monitoring notes" />
+                    </div>
+                  </>
+                )}
+
+                {formData.category === 'Family Planning' && (
+                  <>
+                    <div style={{ gridColumn: '1 / -1', marginTop: '0.75rem' }}>
+                      <h4 style={{ margin: 0, fontSize: '0.8rem', fontWeight: 800, color: '#7C3AED', background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: '10px', padding: '10px 12px' }}>
+                        Family Planning Information
+                      </h4>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>CONTRACEPTIVE METHOD</label>
+                      <select name="fpMethod" value={formData.fpMethod} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="">Select method...</option>
+                        <option value="Pill">Oral Contraceptive Pill</option>
+                        <option value="IUD">Intrauterine Device (IUD)</option>
+                        <option value="Injectable">Injectable (DMPA)</option>
+                        <option value="Implant">Implant</option>
+                        <option value="Condom">Condom</option>
+                        <option value="NFP">Natural Family Planning</option>
+                        <option value="Ligation">Tubal Ligation</option>
+                        <option value="Vasectomy">Vasectomy</option>
+                        <option value="Patch">Contraceptive Patch</option>
+                        <option value="Ring">Vaginal Ring</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>LAST CHECKUP</label>
+                      <input type="date" name="fpLastCheckup" value={formData.fpLastCheckup} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>NEXT FOLLOW-UP</label>
+                      <input type="date" name="fpNextFollowUp" value={formData.fpNextFollowUp} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }} />
+                    </div>
+
+                    <div>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>PARTNER INVOLVED</label>
+                      <select name="fpPartnerInvolved" value={formData.fpPartnerInvolved} onChange={handleInputChange} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600 }}>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
+                    </div>
+
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={{ fontSize: '0.7rem', fontWeight: 900, color: '#64748B', display: 'block', marginBottom: '8px' }}>SIDE EFFECTS / REMARKS</label>
+                      <textarea name="fpSideEffects" value={formData.fpSideEffects} onChange={handleInputChange} rows="2" style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', outline: 'none', fontWeight: 600, resize: 'vertical' }} placeholder="Any side effects or concerns reported" />
                     </div>
                   </>
                 )}
