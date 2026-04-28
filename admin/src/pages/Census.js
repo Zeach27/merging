@@ -19,7 +19,7 @@ const incomeOptions = [
 const DataRow = ({ label, value }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
     <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</span>
-    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1E293B' }}>{value || 'N/A'}</span>
+    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#1E293B' }}>{value || ''}</span>
   </div>
 );
 
@@ -93,6 +93,7 @@ export default function Census() {
     hasElectricity: true, hasWater: false,
     purok: "", barangay: "",
     municipality: "", province: "",
+    region: "", postalCode: "", streetAddress: "",
     registeredBy: adminName
   };
 
@@ -171,6 +172,7 @@ export default function Census() {
       if (!formData.barangay?.trim()) newErrors.barangay = "Required";
       if (!formData.municipality?.trim()) newErrors.municipality = "Required";
       if (!formData.province?.trim()) newErrors.province = "Required";
+      if (!formData.region?.trim()) newErrors.region = "Required";
     }
     if (step === 4) {
       // Step 4: Household - no required fields
@@ -641,8 +643,13 @@ export default function Census() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.75rem', minWidth: 0 }}>
                       <InputField name="purok" label="Purok / Sitio" required value={formData.purok} onChange={handleInputChange} error={errors.purok} />
                       <InputField name="barangay" label="Barangay" required value={formData.barangay} onChange={handleInputChange} error={errors.barangay} />
-                      <InputField name="municipality" label="Municipality / City" value={formData.municipality} onChange={handleInputChange} error={errors.municipality} />
-                      <InputField name="province" label="Province" value={formData.province} onChange={handleInputChange} error={errors.province} />
+                      <InputField name="municipality" label="Municipality / City" required value={formData.municipality} onChange={handleInputChange} error={errors.municipality} />
+                      <InputField name="province" label="Province" required value={formData.province} onChange={handleInputChange} error={errors.province} />
+                      <InputField name="region" label="Region" required value={formData.region} onChange={handleInputChange} error={errors.region} />
+                      <InputField name="postalCode" label="Postal Code" value={formData.postalCode} onChange={handleInputChange} error={errors.postalCode} />
+                      <div style={{ gridColumn: 'span 2' }}>
+                        <InputField name="streetAddress" label="Street Address / House No." value={formData.streetAddress} onChange={handleInputChange} error={errors.streetAddress} />
+                      </div>
                     </div>
                   </div>
 
@@ -846,15 +853,16 @@ export default function Census() {
                 <div className="section-card" style={{ marginBottom: 0 }}>
                   <div className="section-title"><FontAwesomeIcon icon={faUsers} /> Personal Profile</div>
                   <div style={{ display: 'grid', gap: '12px' }}>
-                    <DataRow label="Full Name" value={`${selectedResident.firstName} ${selectedResident.middleName} ${selectedResident.lastName} ${selectedResident.suffix || ''}`} />
-                    <DataRow label="Birthdate" value={new Date(selectedResident.birthdate).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })} />
-                    <DataRow label="Age" value={`${selectedResident.age || calculateAge(selectedResident.birthdate)} years old`} />
-                    <DataRow label="Gender" value={selectedResident.gender} />
-                    <DataRow label="Civil Status" value={selectedResident.civilStatus} />
-                    <DataRow label="Nationality" value={selectedResident.nationality} />
-                    <DataRow label="Religion" value={selectedResident.religion || 'N/A'} />
-                    <DataRow label="Occupation" value={selectedResident.occupation} />
-                    <DataRow label="Monthly Income" value={selectedResident.monthlyIncome} />
+                    <DataRow label="Full Name" value={`${selectedResident.firstName} ${selectedResident.middleName || ''} ${selectedResident.lastName} ${selectedResident.suffix || ''}`} />
+                    <DataRow label="ID Number" value={selectedResident.residentId || ''} />
+                    <DataRow label="Birthdate" value={selectedResident.birthdate ? new Date(selectedResident.birthdate).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) : ''} />
+                    <DataRow label="Age" value={selectedResident.age || calculateAge(selectedResident.birthdate) ? `${selectedResident.age || calculateAge(selectedResident.birthdate)} years old` : ''} />
+                    <DataRow label="Gender" value={selectedResident.gender || ''} />
+                    <DataRow label="Civil Status" value={selectedResident.civilStatus || ''} />
+                    <DataRow label="Nationality" value={selectedResident.nationality || ''} />
+                    <DataRow label="Religion" value={selectedResident.religion || ''} />
+                    <DataRow label="Occupation" value={selectedResident.occupation || ''} />
+                    <DataRow label="Monthly Income" value={selectedResident.monthlyIncome || ''} />
                   </div>
                 </div>
 
@@ -863,21 +871,25 @@ export default function Census() {
                   <div className="section-card" style={{ marginBottom: 0 }}>
                     <div className="section-title"><FontAwesomeIcon icon={faMapMarkerAlt} /> Location & Contact</div>
                     <div style={{ display: 'grid', gap: '12px' }}>
-                      <DataRow label="Purok" value={`Purok ${selectedResident.purok}`} />
-                      <DataRow label="Barangay" value={selectedResident.barangay} />
-                      <DataRow label="City/Province" value={`${selectedResident.municipality}, ${selectedResident.province}`} />
-                      <DataRow label="Contact No." value={selectedResident.contactNumber || 'No record'} />
-                      <DataRow label="Email" value={selectedResident.email || 'No record'} />
+                      <DataRow label="Street Address" value={selectedResident.streetAddress || ''} />
+                      <DataRow label="Purok" value={selectedResident.purok ? `Purok ${selectedResident.purok}` : ''} />
+                      <DataRow label="Barangay" value={selectedResident.barangay || ''} />
+                      <DataRow label="Municipality" value={selectedResident.municipality || ''} />
+                      <DataRow label="Province" value={selectedResident.province || ''} />
+                      <DataRow label="Region" value={selectedResident.region || ''} />
+                      <DataRow label="Postal Code" value={selectedResident.postalCode || ''} />
+                      <DataRow label="Contact No." value={selectedResident.contactNumber || ''} />
+                      <DataRow label="Email" value={selectedResident.email || ''} />
                     </div>
                   </div>
                   
                   <div className="section-card" style={{ marginBottom: 0 }}>
                     <div className="section-title"><FontAwesomeIcon icon={faIdCard} /> Government Records</div>
                     <div style={{ display: 'grid', gap: '12px' }}>
-                      <DataRow label="SSS No." value={selectedResident.sssNumber || 'N/A'} />
-                      <DataRow label="PhilHealth No." value={selectedResident.philhealthNumber || 'N/A'} />
-                      <DataRow label="Pag-IBIG No." value={selectedResident.pagibigNumber || 'N/A'} />
-                      <DataRow label="Voter Status" value={selectedResident.voterStatus === 'Yes' ? 'Registered Voter' : 'Not Registered'} />
+                      <DataRow label="SSS No." value={selectedResident.sssNumber || ''} />
+                      <DataRow label="PhilHealth No." value={selectedResident.philhealthNumber || ''} />
+                      <DataRow label="Pag-IBIG No." value={selectedResident.pagibigNumber || ''} />
+                      <DataRow label="Voter Status" value={selectedResident.voterStatus === 'Yes' ? 'Registered Voter' : ''} />
                     </div>
                   </div>
                 </div>

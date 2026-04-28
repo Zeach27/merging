@@ -29,6 +29,17 @@ exports.addResident = async (req, res) => {
             return res.status(400).json({ message: errors.join(", ") });
         }
 
+        // Check for duplicates
+        const existing = await Resident.findOne({
+            firstName: { $regex: new RegExp(`^${req.body.firstName.trim()}$`, "i") },
+            lastName: { $regex: new RegExp(`^${req.body.lastName.trim()}$`, "i") },
+            birthdate: req.body.birthdate
+        });
+
+        if (existing) {
+            return res.status(400).json({ message: "A resident with this name and birthdate already exists in the system" });
+        }
+
         const newResident = new Resident(req.body);
         await newResident.save();
         res.status(201).json(newResident);

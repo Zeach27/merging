@@ -29,6 +29,8 @@ function sanitizeResident(residentDoc) {
     barangay: resident.barangay,
     municipality: resident.municipality,
     province: resident.province,
+    region: resident.region,
+    postalCode: resident.postalCode,
     streetAddress: resident.streetAddress,
     profileImage: resident.profileImage,
     status: resident.status,
@@ -51,6 +53,8 @@ exports.register = async (req, res) => {
       barangay,
       municipality,
       province,
+      region,
+      postalCode,
       streetAddress,
     } = req.body;
 
@@ -64,6 +68,7 @@ exports.register = async (req, res) => {
     if (!barangay?.trim()) errors.push("Barangay is required");
     if (!municipality?.trim()) errors.push("Municipality is required");
     if (!province?.trim()) errors.push("Province is required");
+    if (!region?.trim()) errors.push("Region is required");
 
     if (errors.length > 0) {
       return res.status(400).json({
@@ -73,11 +78,25 @@ exports.register = async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const existing = await Resident.findOne({ email: normalizedEmail });
-    if (existing) {
+    const existingEmail = await Resident.findOne({ email: normalizedEmail });
+    if (existingEmail) {
       return res.status(400).json({
         success: false,
         message: "Email is already registered",
+      });
+    }
+
+    // Check for duplicate identity (Same Name and Birthdate)
+    const existingIdentity = await Resident.findOne({
+      firstName: { $regex: new RegExp(`^${firstName.trim()}$`, "i") },
+      lastName: { $regex: new RegExp(`^${lastName.trim()}$`, "i") },
+      birthdate: new Date(birthdate)
+    });
+
+    if (existingIdentity) {
+      return res.status(400).json({
+        success: false,
+        message: "A resident with this name and birthdate is already registered in the system",
       });
     }
 
@@ -99,6 +118,8 @@ exports.register = async (req, res) => {
       barangay: barangay.trim(),
       municipality: municipality.trim(),
       province: province.trim(),
+      region: region?.trim(),
+      postalCode: postalCode?.trim(),
       streetAddress: streetAddress?.trim(),
       registeredBy: "Mobile App",
       status: "Active",

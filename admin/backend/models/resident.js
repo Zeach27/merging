@@ -17,7 +17,7 @@ const ResidentSchema = new mongoose.Schema({
   occupation: String,
   monthlyIncome: String,
   contactNumber: String,
-  email: String,
+  email: { type: String, unique: true, sparse: true },
   passwordHash: { type: String, select: false },
   profileImage: String,
   isMobileAccount: { type: Boolean, default: false },
@@ -123,6 +123,8 @@ const ResidentSchema = new mongoose.Schema({
   barangay: { type: String, required: true },
   municipality: { type: String, required: true },
   province: { type: String, required: true },
+  region: String,
+  postalCode: String,
 
   // System
   registeredBy: String,
@@ -133,8 +135,7 @@ ResidentSchema.pre("save", async function () {
   if (!this.residentId) {
     try {
       const count = await mongoose.model("Resident").countDocuments();
-      const year = new Date().getFullYear();
-      this.residentId = `RES-${year}-${(count + 1).toString().padStart(4, '0')}`;
+      this.residentId = `CHEMS-${(count + 1).toString().padStart(4, '0')}`;
     } catch (err) {
       console.error("ID Generation Error:", err);
     }

@@ -239,6 +239,7 @@ export default function PatientRecordProfile({
   onAddPrescription,
   onAddLabResult,
   onAddImmunization,
+  onDeleteConsultation,
   onDeletePrescription,
   onDeleteLabResult,
   onDeleteImmunization,
@@ -253,29 +254,24 @@ export default function PatientRecordProfile({
   const [caseList, setCaseList] = useState([])
 
   React.useEffect(() => {
-    if (record?.cases && Array.isArray(record.cases) && record.cases.length > 0) {
-      const sortedCases = [...record.cases].sort((a, b) => {
-        const dateA = a.dateCreated ? new Date(a.dateCreated).getTime() : 0
-        const dateB = b.dateCreated ? new Date(b.dateCreated).getTime() : 0
-        return dateA - dateB
-      })
-      setCaseList(sortedCases)
-      
-      const currentSelectedExists = sortedCases.some(c => c.id === selectedCaseId)
-      if (!currentSelectedExists && sortedCases.length > 0) {
-        setSelectedCaseId(sortedCases[0]?.id || null)
-      } else if (sortedCases.length === 0) {
-        setSelectedCaseId(null)
+    if (record?.cases && Array.isArray(record.cases)) {
+      setCaseList(record.cases)
+      if (!selectedCaseId && record.cases.length > 0) {
+        const defaultCase = record.cases.find(c => c.isDefault) || record.cases[0]
+        setSelectedCaseId(defaultCase?.id || null)
       }
     } else {
-      setCaseList([])
-      setSelectedCaseId(null)
+      const defaultCaseId = 'opd'
+      const existingCases = [
+        { id: defaultCaseId, label: CASE_TYPES.opd.label, name: CASE_TYPES.opd.name, isDefault: true, records: {} }
+      ]
+      setCaseList(existingCases)
+      setSelectedCaseId(defaultCaseId)
     }
   }, [record])
 
   const selectedCase = useMemo(() => {
-    if (!selectedCaseId && caseList.length > 0) return caseList[0]
-    return caseList.find(c => c.id === selectedCaseId) || (caseList.length > 0 ? caseList[0] : null)
+    return caseList.find(c => c.id === selectedCaseId) || caseList[0]
   }, [caseList, selectedCaseId])
 
   const selectedCaseType = selectedCase ? CASE_TYPES[selectedCase.id] || CASE_TYPES.opd : CASE_TYPES.opd
@@ -307,7 +303,6 @@ export default function PatientRecordProfile({
       label: caseType.label,
       name: caseType.name,
       isDefault: false,
-      dateCreated: new Date().toISOString(),
       records: {
         consultations: [],
         prescriptions: [],
@@ -504,29 +499,18 @@ export default function PatientRecordProfile({
                   <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 900, color: '#0F172A' }}>
                     {record.patientName}
                   </h1>
-                  {caseList.length > 0 && (
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {caseList.map((c) => {
-                        const ct = CASE_TYPES[c.id] || CASE_TYPES.opd
-                        return (
-                          <span key={c.id} style={{
-                            padding: '4px 10px',
-                            borderRadius: '999px',
-                            fontSize: '0.65rem',
-                            fontWeight: 800,
-                            background: ct.bg,
-                            color: ct.color,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}>
-                            <FontAwesomeIcon icon={ct.icon} style={{ fontSize: '0.55rem' }} />
-                            {c.label}
-                          </span>
-                        )
-                      })}
-                    </div>
-                  )}
+                  <span style={{
+                    padding: '5px 12px',
+                    borderRadius: '999px',
+                    fontSize: '0.65rem',
+                    fontWeight: 800,
+                    background: categoryStyle.bg,
+                    color: categoryStyle.text,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px'
+                  }}>
+                    {record.category}
+                  </span>
                 </div>
                 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '10px', flexWrap: 'wrap' }}>
@@ -607,7 +591,7 @@ export default function PatientRecordProfile({
               
               return (
                 <React.Fragment key={caseItem.id}>
-                  <div
+                  <button
                     onClick={() => handleSelectCase(caseItem.id)}
                     className={`case-pill ${isActive ? 'active' : ''}`}
                     style={{
@@ -625,7 +609,7 @@ export default function PatientRecordProfile({
                         x
                       </button>
                     )}
-                  </div>
+                  </button>
                   
                   {index < caseList.length - 1 && (
                     <FontAwesomeIcon icon={faChevronRight} style={{ fontSize: '0.65rem', color: '#CBD5E1' }} />
@@ -811,7 +795,10 @@ export default function PatientRecordProfile({
                             </span>
                           </div>
                         </div>
-                        <button onClick={() => alert('Delete consultation?')} style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '8px', borderRadius: '8px' }}>
+                        <button 
+                          onClick={() => onDeleteConsultation && onDeleteConsultation(patientId, consultation.id)} 
+                          style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '8px', borderRadius: '8px' }}
+                        >
                           <FontAwesomeIcon icon={faTrash} />
                         </button>
                       </div>
@@ -930,7 +917,10 @@ export default function PatientRecordProfile({
                           <td style={{ padding: '14px 16px', color: '#64748B' }}>{rx.duration}</td>
                           <td style={{ padding: '14px 16px', color: '#64748B' }}>{formatDate(rx.datePrescribed)}</td>
                           <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                            <button style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}>
+                            <button 
+                              onClick={() => onDeletePrescription && onDeletePrescription(patientId, rx.id)}
+                              style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}
+                            >
                               <FontAwesomeIcon icon={faTrash} />
                             </button>
                           </td>
@@ -1016,7 +1006,10 @@ export default function PatientRecordProfile({
                             </span>
                           </td>
                           <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                            <button style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}>
+                            <button 
+                              onClick={() => onDeleteLabResult && onDeleteLabResult(patientId, lab.id)}
+                              style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}
+                            >
                               <FontAwesomeIcon icon={faTrash} />
                             </button>
                           </td>
@@ -1099,7 +1092,10 @@ export default function PatientRecordProfile({
                               <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '0.7rem', fontWeight: 700, background: statusBg, color: statusColor }}>{status}</span>
                             </td>
                             <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                              <button style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}>
+                              <button 
+                                onClick={() => onDeleteImmunization && onDeleteImmunization(patientId, imm.id)}
+                                style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}
+                              >
                                 <FontAwesomeIcon icon={faTrash} />
                               </button>
                             </td>

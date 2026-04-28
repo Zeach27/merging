@@ -43,39 +43,8 @@ const ReferralSchema = new mongoose.Schema({
   status: String
 });
 
-const CaseRecordsSchema = new mongoose.Schema({
-  consultations: [ConsultationSchema],
-  prescriptions: [PrescriptionSchema],
-  labResults: [LabResultSchema],
-  immunizations: [ImmunizationSchema],
-  referrals: [ReferralSchema],
-  sputum: [mongoose.Schema.Types.Mixed],
-  xray: [mongoose.Schema.Types.Mixed],
-  adherence: [mongoose.Schema.Types.Mixed],
-  treatment: [mongoose.Schema.Types.Mixed],
-  followup: [mongoose.Schema.Types.Mixed],
-  ultrasound: [mongoose.Schema.Types.Mixed],
-  trimester: [mongoose.Schema.Types.Mixed],
-  maternal: [mongoose.Schema.Types.Mixed],
-  bpMonitoring: [mongoose.Schema.Types.Mixed],
-  medication: [mongoose.Schema.Types.Mixed],
-  glucose: [mongoose.Schema.Types.Mixed],
-  complications: [mongoose.Schema.Types.Mixed],
-  growth: [mongoose.Schema.Types.Mixed],
-  development: [mongoose.Schema.Types.Mixed]
-}, { _id: false });
-
-const CaseSchema = new mongoose.Schema({
-  id: { type: String, required: true },
-  label: String,
-  name: String,
-  isDefault: { type: Boolean, default: false },
-  dateCreated: String,
-  records: CaseRecordsSchema
-}, { _id: false });
-
 const RecordSchema = new mongoose.Schema({
-  patientId: { type: String, required: true },
+  patientId: { type: String, required: true, unique: true },
   patientName: String,
   patientAvatar: String,
   age: Number,
@@ -83,16 +52,16 @@ const RecordSchema = new mongoose.Schema({
   bloodType: String,
   address: String,
   contact: String,
-  category: { type: String, enum: ['OPD', 'Prenatal', 'Pediatric', 'Senior', 'Emergency'], default: 'OPD' },
+  category: { type: String, default: 'OPD' },
   lastVisit: String,
   knownConditions: String,
   allergies: String,
+  cases: { type: [mongoose.Schema.Types.Mixed], default: [] },
   consultations: [ConsultationSchema],
   prescriptions: [PrescriptionSchema],
   labResults: [LabResultSchema],
   immunizations: [ImmunizationSchema],
-  referrals: [ReferralSchema],
-  cases: [CaseSchema]
+  referrals: [ReferralSchema]
 }, { timestamps: true });
 
 module.exports = mongoose.model("MedicalRecord", RecordSchema);

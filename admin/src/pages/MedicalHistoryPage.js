@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
+import { useLocation } from "react-router-dom"
 import Layout from "../components/Layout"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { 
@@ -34,6 +35,32 @@ const getInitials = (value) => (value || '')
   .join('')
   .toUpperCase() || 'MR'
 
+const normalizeCaseId = (rawId) => {
+  const value = (rawId || 'opd').toString().trim().toLowerCase()
+  if (value === 'tb dots' || value === 'tb-dots' || value === 'tuberculosis') return 'tb'
+  if (value === 'pediatric' || value === 'child care') return 'childcare'
+  if (value === 'immunization') return 'vaccination'
+  if (value === 'family planning') return 'familyplanning'
+  if (value === 'general' || value === 'general opd') return 'opd'
+  return value
+}
+
+const mergeNormalizedEntries = (left = [], right = [], prefix) => {
+  const byId = new Map()
+  normalizeEntries(left, prefix).forEach((item) => {
+    byId.set(item.id, item)
+  })
+  normalizeEntries(right, prefix).forEach((item) => {
+    byId.set(item.id, item)
+  })
+  return Array.from(byId.values())
+}
+
+const isCaseEmpty = (caseItem) => {
+  const records = caseItem?.records || {}
+  return Object.values(records).every((value) => !Array.isArray(value) || value.length === 0)
+}
+
 const normalizeEntries = (entries, prefix) => (Array.isArray(entries) ? entries : []).map((entry, index) => ({
   ...entry,
   id: entry.id || entry._id || `${prefix}-${index}`
@@ -43,6 +70,7 @@ const normalizeCaseRecords = (cases) => {
   if (!Array.isArray(cases)) return []
   return cases.map(caseItem => ({
     ...caseItem,
+    id: normalizeCaseId(caseItem.id),
     records: {
       consultations: normalizeEntries(caseItem.records?.consultations || [], 'CON'),
       prescriptions: normalizeEntries(caseItem.records?.prescriptions || [], 'PRE'),
@@ -67,11 +95,119 @@ const normalizeCaseRecords = (cases) => {
   }))
 }
 
-const normalizeRecord = (record) => ({
-  ...record,
-  patientAvatar: record.patientAvatar || getInitials(record.patientName || record.patientId),
-  cases: normalizeCaseRecords(record.cases || [])
-})
+const normalizeRecord = (record) => {
+  let normalizedCases = normalizeCaseRecords(record.cases || []);
+
+  // Merge duplicate cases (for example OPD/opd) into a single case bucket.
+  const dedupedCases = new Map();
+  normalizedCases.forEach((caseItem) => {
+    const caseId = normalizeCaseId(caseItem.id);
+    const existing = dedupedCases.get(caseId);
+    if (!existing) {
+      dedupedCases.set(caseId, {
+        ...caseItem,
+        id: caseId,
+      });
+      return;
+    }
+
+    existing.records = {
+      consultations: mergeNormalizedEntries(existing.records?.consultations, caseItem.records?.consultations, 'CON'),
+      prescriptions: mergeNormalizedEntries(existing.records?.prescriptions, caseItem.records?.prescriptions, 'PRE'),
+      labResults: mergeNormalizedEntries(existing.records?.labResults, caseItem.records?.labResults, 'LAB'),
+      immunizations: mergeNormalizedEntries(existing.records?.immunizations, caseItem.records?.immunizations, 'IMM'),
+      referrals: mergeNormalizedEntries(existing.records?.referrals, caseItem.records?.referrals, 'REF'),
+      sputum: mergeNormalizedEntries(existing.records?.sputum, caseItem.records?.sputum, 'SPT'),
+      xray: mergeNormalizedEntries(existing.records?.xray, caseItem.records?.xray, 'XRAY'),
+      adherence: mergeNormalizedEntries(existing.records?.adherence, caseItem.records?.adherence, 'ADH'),
+      treatment: mergeNormalizedEntries(existing.records?.treatment, caseItem.records?.treatment, 'TRT'),
+      followup: mergeNormalizedEntries(existing.records?.followup, caseItem.records?.followup, 'FUP'),
+      ultrasound: mergeNormalizedEntries(existing.records?.ultrasound, caseItem.records?.ultrasound, 'US'),
+      trimester: mergeNormalizedEntries(existing.records?.trimester, caseItem.records?.trimester, 'TM'),
+      maternal: mergeNormalizedEntries(existing.records?.maternal, caseItem.records?.maternal, 'MAT'),
+      bpMonitoring: mergeNormalizedEntries(existing.records?.bpMonitoring, caseItem.records?.bpMonitoring, 'BPM'),
+      medication: mergeNormalizedEntries(existing.records?.medication, caseItem.records?.medication, 'MED'),
+      glucose: mergeNormalizedEntries(existing.records?.glucose, caseItem.records?.glucose, 'GLU'),
+      complications: mergeNormalizedEntries(existing.records?.complications, caseItem.records?.complications, 'CMP'),
+      growth: mergeNormalizedEntries(existing.records?.growth, caseItem.records?.growth, 'GRW'),
+      development: mergeNormalizedEntries(existing.records?.development, caseItem.records?.development, 'DEV'),
+    };
+    existing.isDefault = existing.isDefault || caseItem.isDefault;
+  });
+  normalizedCases = Array.from(dedupedCases.values());
+  
+  // Handle legacy top-level records by merging them into an OPD case
+  const topLevelConsultations = record.consultations || [];
+  const topLevelPrescriptions = record.prescriptions || [];
+  const topLevelLabResults = record.labResults || [];
+  const topLevelImmunizations = record.immunizations || [];
+  const topLevelReferrals = record.referrals || [];
+
+  if (topLevelConsultations.length > 0 || 
+      topLevelPrescriptions.length > 0 || 
+      topLevelLabResults.length > 0 || 
+      topLevelImmunizations.length > 0 ||
+      topLevelReferrals.length > 0) {
+    
+    let opdCase = normalizedCases.find(c => normalizeCaseId(c.id) === 'opd');
+    
+    if (!opdCase) {
+      opdCase = {
+        id: 'opd',
+        label: 'OPD',
+        name: 'General OPD',
+        isDefault: true,
+        records: {
+          consultations: [],
+          prescriptions: [],
+          labResults: [],
+          immunizations: [],
+          referrals: [],
+          sputum: [], xray: [], adherence: [], treatment: [], followup: [],
+          ultrasound: [], trimester: [], maternal: [], bpMonitoring: [],
+          medication: [], glucose: [], complications: [], growth: [], development: []
+        }
+      };
+      normalizedCases.unshift(opdCase);
+    }
+    
+    // Helper to merge records without duplicates
+    const mergeRecords = (target, source, prefix) => {
+      const existingIds = new Set(target.map(r => r.id || r._id));
+      const result = [...target];
+      source.forEach(r => {
+        const id = r.id || r._id;
+        if (!existingIds.has(id)) {
+          result.push(r);
+        }
+      });
+      return normalizeEntries(result, prefix);
+    };
+
+    if (!opdCase.records) opdCase.records = {};
+    opdCase.records.consultations = mergeRecords(opdCase.records.consultations || [], topLevelConsultations, 'CON');
+    opdCase.records.prescriptions = mergeRecords(opdCase.records.prescriptions || [], topLevelPrescriptions, 'PRE');
+    opdCase.records.labResults = mergeRecords(opdCase.records.labResults || [], topLevelLabResults, 'LAB');
+    opdCase.records.immunizations = mergeRecords(opdCase.records.immunizations || [], topLevelImmunizations, 'IMM');
+    opdCase.records.referrals = mergeRecords(opdCase.records.referrals || [], topLevelReferrals, 'REF');
+  }
+
+  const normalizedCategory = (record.category || '').toString().trim().toLowerCase();
+  const hasTbCase = normalizedCases.some((c) => normalizeCaseId(c.id) === 'tb');
+  if ((normalizedCategory === 'tb dots' || normalizedCategory === 'tb') && hasTbCase) {
+    normalizedCases = normalizedCases.filter((c) => {
+      const caseId = normalizeCaseId(c.id);
+      if (caseId !== 'opd') return true;
+      return !isCaseEmpty(c);
+    });
+  }
+
+  return {
+    ...record,
+    patientAvatar: record.patientAvatar || getInitials(record.patientName || record.patientId),
+    cases: normalizedCases
+  };
+};
 
 const mockMedicalRecords = [
   {
@@ -361,7 +497,25 @@ export default function MedicalHistoryPage() {
   const [categoryFilter, setCategoryFilter] = useState("All")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
+const [debouncedSearch, setDebouncedSearch] = useState("")
+  const location = useLocation()
+  const [newPatientFromRegistration, setNewPatientFromRegistration] = useState(null)
+  const [isInitializingRecord, setIsInitializingRecord] = useState(false)
+
+  const caseCategoryMap = {
+    'Prenatal': ['prenatal'],
+    'TB DOTS': ['tb'],
+    'Immunization': ['vaccination', 'immunization'],
+    'Pediatric': ['pediatric', 'childcare'],
+    'Dental': ['dental'],
+    'Family Planning': ['familyplanning'],
+    'Hypertension': ['hypertension'],
+    'Diabetes': ['diabetes'],
+    'Nutrition': ['nutrition'],
+    'Emergency': ['emergency'],
+    'Senior': ['senior'],
+    'General': ['opd']
+  }
 
   const fetchMedicalRecords = useCallback(async () => {
     setLoading(true)
@@ -389,20 +543,45 @@ export default function MedicalHistoryPage() {
     return () => clearTimeout(timer)
   }, [searchQuery])
 
-  const caseCategoryMap = {
-    'Prenatal': ['prenatal'],
-    'TB DOTS': ['tb'],
-    'Immunization': ['vaccination', 'immunization'],
-    'Pediatric': ['pediatric', 'childcare'],
-    'Dental': ['dental'],
-    'Family Planning': ['familyplanning'],
-    'Hypertension': ['hypertension'],
-    'Diabetes': ['diabetes'],
-    'Nutrition': ['nutrition'],
-    'Emergency': ['emergency'],
-    'Senior': ['senior'],
-    'General': ['opd']
-  }
+  useEffect(() => {
+    if (location.state && location.state.patientId) {
+      const { patientId, patientData } = location.state;
+      setNewPatientFromRegistration(patientData || { patientId });
+      setSelectedPatientId(patientId);
+    }
+  }, [location.state]);
+
+  useEffect(() => {
+    const handleNewPatientRegistration = async () => {
+      if (newPatientFromRegistration && !loading) {
+        setIsInitializingRecord(true);
+        try {
+          const res = await axios.post(RECORDS_API + "/create-initial", {
+            patientId: newPatientFromRegistration.patientId,
+            patientName: newPatientFromRegistration.name || newPatientFromRegistration.patientName,
+            age: newPatientFromRegistration.age,
+            sex: newPatientFromRegistration.gender || newPatientFromRegistration.sex,
+            category: newPatientFromRegistration.category,
+            address: newPatientFromRegistration.address,
+            contact: newPatientFromRegistration.contact,
+            bloodType: newPatientFromRegistration.bloodType,
+            lastVisit: newPatientFromRegistration.lastVisit || new Date().toISOString().split('T')[0]
+          });
+
+          if (res.data) {
+            await fetchMedicalRecords();
+          }
+          setSelectedPatientId(newPatientFromRegistration.patientId);
+        } catch (error) {
+          console.error("Error creating initial medical record:", error);
+        } finally {
+          setIsInitializingRecord(false);
+        }
+        setNewPatientFromRegistration(null);
+      }
+    };
+    handleNewPatientRegistration();
+  }, [newPatientFromRegistration, records, fetchMedicalRecords, loading]);
 
   const filteredRecords = useMemo(() => {
     return records.filter(r => {
@@ -493,7 +672,8 @@ export default function MedicalHistoryPage() {
   const addConsultationToRecord = useCallback(async (patientId, caseId, consultation) => {
     try {
       console.log("Saving consultation:", patientId, caseId, consultation)
-      const response = await axios.post(`${RECORDS_API}/${patientId}/cases/${caseId}/consultations`, consultation)
+      const payload = { ...consultation, caseType: caseId }
+      const response = await axios.post(`${RECORDS_API}/${patientId}/consultations`, payload)
       console.log("Consultation saved:", response.data)
       await fetchMedicalRecords()
       return response.data
@@ -506,7 +686,8 @@ export default function MedicalHistoryPage() {
 
   const addPrescriptionToRecord = useCallback(async (patientId, caseId, prescription) => {
     try {
-      await axios.post(`${RECORDS_API}/${patientId}/cases/${caseId}/prescriptions`, prescription)
+      const payload = { ...prescription, caseType: caseId }
+      await axios.post(`${RECORDS_API}/${patientId}/prescriptions`, payload)
       await fetchMedicalRecords()
     } catch (error) {
       console.error('Error saving prescription:', error)
@@ -516,7 +697,8 @@ export default function MedicalHistoryPage() {
 
   const addLabResultToRecord = useCallback(async (patientId, caseId, result) => {
     try {
-      await axios.post(`${RECORDS_API}/${patientId}/cases/${caseId}/lab-results`, result)
+      const payload = { ...result, caseType: caseId }
+      await axios.post(`${RECORDS_API}/${patientId}/lab-results`, payload)
       await fetchMedicalRecords()
     } catch (error) {
       console.error('Error saving lab result:', error)
@@ -526,7 +708,8 @@ export default function MedicalHistoryPage() {
 
   const addImmunizationToRecord = useCallback(async (patientId, caseId, immunization) => {
     try {
-      await axios.post(`${RECORDS_API}/${patientId}/cases/${caseId}/immunizations`, immunization)
+      const payload = { ...immunization, caseType: caseId }
+      await axios.post(`${RECORDS_API}/${patientId}/immunizations`, payload)
       await fetchMedicalRecords()
     } catch (error) {
       console.error('Error saving immunization:', error)
@@ -534,19 +717,52 @@ export default function MedicalHistoryPage() {
     }
   }, [fetchMedicalRecords])
 
+  const deleteConsultationFromRecord = useCallback(async (patientId, id) => {
+    if (window.confirm("Are you sure you want to delete this consultation?")) {
+      try {
+        await axios.delete(`${RECORDS_API}/${patientId}/consultations/${id}`)
+        await fetchMedicalRecords()
+      } catch (error) {
+        console.error('Error deleting consultation:', error)
+        alert("Could not delete consultation.")
+      }
+    }
+  }, [fetchMedicalRecords])
+
   const deletePrescriptionFromRecord = useCallback(async (patientId, id) => {
-    await axios.delete(`${RECORDS_API}/${patientId}/prescriptions/${id}`)
-    await fetchMedicalRecords()
+    if (window.confirm("Are you sure you want to delete this prescription?")) {
+      try {
+        await axios.delete(`${RECORDS_API}/${patientId}/prescriptions/${id}`)
+        await fetchMedicalRecords()
+      } catch (error) {
+        console.error('Error deleting prescription:', error)
+        alert("Could not delete prescription.")
+      }
+    }
   }, [fetchMedicalRecords])
 
   const deleteLabResultFromRecord = useCallback(async (patientId, id) => {
-    await axios.delete(`${RECORDS_API}/${patientId}/lab-results/${id}`)
-    await fetchMedicalRecords()
+    if (window.confirm("Are you sure you want to delete this lab result?")) {
+      try {
+        await axios.delete(`${RECORDS_API}/${patientId}/lab-results/${id}`)
+        await fetchMedicalRecords()
+      } catch (error) {
+        console.error('Error deleting lab result:', error)
+        alert("Could not delete lab result.")
+      }
+    }
   }, [fetchMedicalRecords])
 
   const deleteImmunizationFromRecord = useCallback(async (patientId, id) => {
-    await axios.delete(`${RECORDS_API}/${patientId}/immunizations/${id}`)
-    await fetchMedicalRecords()
+    if (window.confirm("Are you sure you want to delete this immunization record?")) {
+      try {
+        await axios.delete(`${RECORDS_API}/${patientId}/immunizations/${id}`)
+        await fetchMedicalRecords()
+      } catch (error) {
+        console.error('Error deleting immunization:', error)
+        alert("Could not delete immunization record.")
+      }
+    }
   }, [fetchMedicalRecords])
 
   const handleViewRecord = (patientId) => {
@@ -561,7 +777,8 @@ export default function MedicalHistoryPage() {
   const addCaseToRecord = useCallback(async (patientId, newCase) => {
     try {
       console.log("Adding case to patient:", patientId, newCase)
-      const response = await axios.post(`${RECORDS_API}/${patientId}/cases`, newCase)
+      const payload = { cases: newCase }
+      const response = await axios.put(`${RECORDS_API}/${patientId}/cases`, payload)
       console.log("Case added successfully:", response.data)
       await fetchMedicalRecords()
     } catch (error) {
@@ -631,12 +848,36 @@ export default function MedicalHistoryPage() {
     return fullName.includes(residentSearch.toLowerCase())
   })
 
+  if (isInitializingRecord) {
+    return (
+      <Layout title="Medical Records" subtitle="Initializing patient record...">
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
+          <FontAwesomeIcon icon={faSync} spin size="3x" style={{ color: '#4169E1', marginBottom: '1.5rem' }} />
+          <h3 style={{ color: '#1E293B', fontWeight: 800 }}>Preparing Medical Record...</h3>
+          <p style={{ color: '#64748B' }}>Initializing the case-based history for the patient.</p>
+        </div>
+      </Layout>
+    )
+  }
+
   if (selectedPatientId) {
+    const record = getPatientRecord(selectedPatientId)
+    
+    if (!record && loading) {
+       return (
+        <Layout title="Medical Records" subtitle="Loading record...">
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
+            <FontAwesomeIcon icon={faSync} spin size="3x" style={{ color: '#4169E1', marginBottom: '1.5rem' }} />
+          </div>
+        </Layout>
+      )
+    }
+
     return (
       <Layout title="Medical Records" subtitle="Patient Record Details">
         <PatientRecordProfile 
           patientId={selectedPatientId} 
-          record={getPatientRecord(selectedPatientId)}
+          record={record}
           onBack={handleBackToList}
           onBackToPatientList={handleBackToList}
           onAddConsultation={openConsultationForm}
@@ -644,6 +885,7 @@ export default function MedicalHistoryPage() {
           onAddPrescription={addPrescriptionToRecord}
           onAddLabResult={addLabResultToRecord}
           onAddImmunization={addImmunizationToRecord}
+          onDeleteConsultation={deleteConsultationFromRecord}
           onDeletePrescription={deletePrescriptionFromRecord}
           onDeleteLabResult={deleteLabResultFromRecord}
           onDeleteImmunization={deleteImmunizationFromRecord}

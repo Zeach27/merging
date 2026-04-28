@@ -5,6 +5,9 @@ const patientController = require("../controllers/patientController");
 // Get all patients
 router.get("/", patientController.getPatients);
 
+// Check for duplicate patient
+router.get("/check-duplicate", patientController.checkDuplicate);
+
 // Add patient
 router.post("/add", patientController.addPatient);
 
