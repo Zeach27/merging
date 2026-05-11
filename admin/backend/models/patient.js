@@ -107,6 +107,7 @@ const PatientSchema = new mongoose.Schema({
     surgeries: [SurgerySchema],
     medications: [MedicationSchema],
     prenatalData: {
+        status: { type: String, enum: ['Active', 'Delivered'], default: 'Active' },
         gestationalWeek: Number,
         trimester: { type: String, enum: ['1st Trimester', '2nd Trimester', '3rd Trimester'] },
         dueDate: Date,
@@ -116,6 +117,7 @@ const PatientSchema = new mongoose.Schema({
         nextVisitDate: Date,
         nextVisitTime: String,
         nextVisitLocation: String,
+        deliveryData: mongoose.Schema.Types.Mixed,
         visitHistory: [PrenatalVisitSchema]
     },
     tbDotsData: {

@@ -2,11 +2,9 @@ import React, { useState, useMemo } from "react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { 
   faArrowLeft, 
-  faArrowRight,
   faStethoscope, 
   faPills, 
   faVial,
-  faSyringe,
   faPlus,
   faTrash,
   faThermometer,
@@ -16,7 +14,6 @@ import {
   faCalendarAlt,
   faLocationArrow,
   faClipboardList,
-  faFlask,
   faNotesMedical,
   faUserCheck,
   faChevronRight,
@@ -29,35 +26,21 @@ import {
   faHeart,
   faSyringe as faSyringeAlt,
   faClipboardCheck,
-  faFileMedicalAlt,
   faXRay,
   
   faBabyCarriage,
-  faTeethOpen,
-  faStomach,
   faEye,
-  faBrain,
-  faBone,
-  faHandHoldingMedical,
   faHospital,
-  faAmbulance,
-  faSuitcaseMedical,
   faMicroscope,
-  faVirus,
-  faHeadSideVirus,
   faCalendarCheck,
-  faClock,
   faCheckCircle,
-  faTimesCircle,
   faExclamationTriangle,
-  faArrowUp,
-  faArrowDown
+  faArrowUp
 } from "@fortawesome/free-solid-svg-icons"
 import ConsultationForm from "./ConsultationForm"
 import PrescriptionForm from "./PrescriptionForm"
 import LabResultForm from "./LabResultForm"
 import ImmunizationForm from "./ImmunizationForm"
-import NewCaseForm from "./NewCaseForm"
 import CaseTypeSelector from "./CaseTypeSelector"
 
 const categoryColors = {
@@ -252,6 +235,31 @@ export default function PatientRecordProfile({
   const [showCaseSelector, setShowCaseSelector] = useState(false)
   const [selectedCaseId, setSelectedCaseId] = useState(null)
   const [caseList, setCaseList] = useState([])
+  const [showDeliveryModal, setShowDeliveryModal] = useState(false)
+  const [deliveryFormData, setDeliveryFormData] = useState({
+    babyFullName: '',
+    babyDateOfBirth: '',
+    babyTimeOfBirth: '',
+    babySex: 'Male',
+    babyPlaceOfBirth: 'Hospital',
+    babyBirthWeight: '',
+    babyBirthLength: '',
+    babyDeliveryType: 'Normal Spontaneous Delivery',
+    babyBirthOutcome: 'Alive',
+    babyComplications: 'No',
+    babyComplicationsNotes: '',
+    babyVitaminK: 'Yes',
+    babyEyeOintment: 'Yes',
+    babyBreastfeeding: 'Yes',
+    babyNewbornScreening: 'Pending',
+    babyBcgGiven: 'No',
+    babyBcgDate: '',
+    babyHepBGiven: 'No',
+    babyHepBDate: '',
+    babyFirstCheckupDate: '',
+    babyAssignedWorker: '',
+    babyRemarks: ''
+  })
 
   React.useEffect(() => {
     if (record?.cases && Array.isArray(record.cases)) {
@@ -268,7 +276,7 @@ export default function PatientRecordProfile({
       setCaseList(existingCases)
       setSelectedCaseId(defaultCaseId)
     }
-  }, [record])
+  }, [record, selectedCaseId])
 
   const selectedCase = useMemo(() => {
     return caseList.find(c => c.id === selectedCaseId) || caseList[0]
@@ -285,7 +293,7 @@ export default function PatientRecordProfile({
     if (!tabs.find(t => t.id === activeTab)) {
       setActiveTab(tabs.find(t => t.default)?.id || tabs[0]?.id || 'consultations')
     }
-  }, [selectedCaseId])
+  }, [selectedCaseId, activeTab])
 
   const handleSelectCase = (caseId) => {
     setSelectedCaseId(caseId)
@@ -294,15 +302,48 @@ export default function PatientRecordProfile({
     setShowForms({ consultation: false, prescription: false, labResult: false, immunization: false })
   }
 
-  const handleAddNewCase = (newCaseType) => {
+  const handleAddNewCase = (newCaseType, initialRecord) => {
     const caseType = CASE_TYPES[newCaseType]
     if (!caseType) return
 
+    // Convert delivered prenatal submissions into Child Care so the new baby
+    // is tracked under pediatric workflow while preserving the prenatal form data.
+    const deliveredPrenatal = newCaseType === 'prenatal' && initialRecord?.prenatalStatus === 'Delivered'
+    const resolvedCaseType = deliveredPrenatal ? CASE_TYPES.childcare : caseType
+    const resolvedCaseId = deliveredPrenatal ? 'childcare' : newCaseType
+
+    const newbornSummary = deliveredPrenatal ? {
+      dateOfBirth: initialRecord.babyDateOfBirth || null,
+      timeOfBirth: initialRecord.babyTimeOfBirth || '',
+      fullName: initialRecord.babyFullName || '',
+      sex: initialRecord.babySex || '',
+      placeOfBirth: initialRecord.babyPlaceOfBirth || '',
+      birthWeight: initialRecord.babyBirthWeight || '',
+      birthLength: initialRecord.babyBirthLength || '',
+      deliveryType: initialRecord.babyDeliveryType || '',
+      birthOutcome: initialRecord.babyBirthOutcome || '',
+      complications: initialRecord.babyComplications || '',
+      complicationsNotes: initialRecord.babyComplicationsNotes || '',
+      vitaminK: initialRecord.babyVitaminK || '',
+      eyeOintment: initialRecord.babyEyeOintment || '',
+      breastfeeding: initialRecord.babyBreastfeeding || '',
+      newbornScreening: initialRecord.babyNewbornScreening || '',
+      bcgGiven: initialRecord.babyBcgGiven || '',
+      bcgDate: initialRecord.babyBcgDate || null,
+      hepBGiven: initialRecord.babyHepBGiven || '',
+      hepBDate: initialRecord.babyHepBDate || null,
+      firstCheckupDate: initialRecord.babyFirstCheckupDate || null,
+      assignedWorker: initialRecord.babyAssignedWorker || '',
+      remarks: initialRecord.babyRemarks || ''
+    } : null
+
     const newCase = {
-      id: newCaseType,
-      label: caseType.label,
-      name: caseType.name,
+      id: resolvedCaseId,
+      label: resolvedCaseType.label,
+      name: resolvedCaseType.name,
       isDefault: false,
+      clinicalData: deliveredPrenatal ? newbornSummary : (initialRecord || null),
+      prenatalSource: deliveredPrenatal ? initialRecord : null,
       records: {
         consultations: [],
         prescriptions: [],
@@ -326,13 +367,28 @@ export default function PatientRecordProfile({
       }
     }
 
+    // attach initial record (e.g. from the modal form) into the consultations of the new case
+    if (initialRecord) {
+      const rec = { id: `rec_${Date.now()}`, ...initialRecord }
+      newCase.records.consultations = [rec, ...(newCase.records.consultations || [])]
+    }
+
     const updatedCases = [...caseList, newCase]
     setCaseList(updatedCases)
-    setSelectedCaseId(newCaseType)
+    setSelectedCaseId(resolvedCaseId)
     setShowCaseSelector(false)
 
     if (onAddCase) {
       onAddCase(patientId, newCase)
+    }
+
+    // forward to consultation save handler so backend persistence can occur
+    if (initialRecord && onAddConsultationSave) {
+      onAddConsultationSave(patientId, resolvedCaseId, {
+        ...initialRecord,
+        caseType: resolvedCaseId,
+        deliveredPrenatal
+      })
     }
   }
 
@@ -578,7 +634,6 @@ export default function PatientRecordProfile({
                 color: '#64748B'
               }}
             >
-              <FontAwesomeIcon icon={faArrowLeft} style={{ fontSize: '0.75rem' }} />
               {record.patientName}
             </button>
             
@@ -588,6 +643,9 @@ export default function PatientRecordProfile({
               const caseType = CASE_TYPES[caseItem.id] || CASE_TYPES.opd
               const isActive = selectedCaseId === caseItem.id
               const canDelete = !caseItem.isDefault && !isActive
+              const caseLabel = caseItem.label && caseItem.label !== 'Previous' && caseItem.label !== 'Active'
+                ? caseItem.label
+                : caseType.label
               
               return (
                 <React.Fragment key={caseItem.id}>
@@ -600,7 +658,7 @@ export default function PatientRecordProfile({
                     }}
                   >
                     <FontAwesomeIcon icon={caseType.icon} style={{ fontSize: '0.75rem' }} />
-                    {caseItem.label || caseType.label}
+                    {caseLabel}
                     {canDelete && (
                       <button 
                         className="case-pill-remove"
@@ -626,25 +684,61 @@ export default function PatientRecordProfile({
               borderRadius: '10px',
               border: `1px solid ${selectedCaseType.color}30`
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '10px',
-                  background: selectedCaseType.color,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'white'
-                }}>
-                  <FontAwesomeIcon icon={selectedCaseType.icon} style={{ fontSize: '1rem' }} />
-                </div>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: '0.95rem', color: selectedCaseType.color }}>
-                    {selectedCase.name || selectedCaseType.name}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1 }}>
+                  <div style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '10px',
+                    background: selectedCaseType.color,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'white',
+                    flexShrink: 0
+                  }}>
+                    <FontAwesomeIcon icon={selectedCaseType.icon} style={{ fontSize: '1rem' }} />
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: selectedCaseType.color, opacity: 0.8 }}>
-                    Case ID: {selectedCase.id.toUpperCase()} | Records: {counts.consultations + counts.prescriptions + counts.labResults + counts.immunizations} total
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                      <div style={{ fontWeight: 800, fontSize: '0.95rem', color: selectedCaseType.color }}>
+                        {selectedCase.name || selectedCaseType.name}
+                      </div>
+                      {selectedCase.id === 'prenatal' && (
+                        <select 
+                          value={selectedCase.clinicalData?.prenatalStatus || 'Active'}
+                          onChange={(e) => {
+                            const newStatus = e.target.value
+                            const updatedCases = caseList.map(c => 
+                              c.id === 'prenatal' 
+                                ? { ...c, clinicalData: { ...c.clinicalData, prenatalStatus: newStatus } }
+                                : c
+                            )
+                            setCaseList(updatedCases)
+                            if (newStatus === 'Delivered') {
+                              setShowDeliveryModal(true)
+                            }
+                          }}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: '6px',
+                            border: `1px solid ${selectedCaseType.color}`,
+                            background: 'white',
+                            color: selectedCaseType.color,
+                            fontWeight: 700,
+                            fontSize: '0.75rem',
+                            cursor: 'pointer',
+                            minWidth: '100px'
+                          }}
+                        >
+                          <option value="Active">Active</option>
+                          <option value="Delivered">Delivered</option>
+                        </select>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: selectedCaseType.color, opacity: 0.8 }}>
+                      Case ID: {selectedCase.id.toUpperCase()} | Records: {counts.consultations + counts.prescriptions + counts.labResults + counts.immunizations} total
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1230,6 +1324,223 @@ export default function PatientRecordProfile({
             </div>
           )}
         </div>
+
+        {/* Delivery Details Modal */}
+        {showDeliveryModal && (
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+            <div style={{ background: 'white', borderRadius: '16px', padding: '2rem', maxWidth: '600px', width: '90%', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                <h2 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: '#0F172A' }}>Delivery Details</h2>
+                <button onClick={() => setShowDeliveryModal(false)} style={{ background: 'none', border: 'none', fontSize: '1.5rem', cursor: 'pointer', color: '#64748B' }}>×</button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>BABY FULL NAME *</label>
+                  <input type="text" value={deliveryFormData.babyFullName} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyFullName: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} placeholder="Enter baby's full name" />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>DATE OF BIRTH *</label>
+                  <input type="date" value={deliveryFormData.babyDateOfBirth} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyDateOfBirth: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>TIME OF BIRTH</label>
+                  <input type="time" value={deliveryFormData.babyTimeOfBirth} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyTimeOfBirth: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>SEX</label>
+                  <select value={deliveryFormData.babySex} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babySex: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>PLACE OF BIRTH *</label>
+                  <select value={deliveryFormData.babyPlaceOfBirth} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyPlaceOfBirth: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="Hospital">Hospital</option>
+                    <option value="Home">Home</option>
+                    <option value="Lying-in clinic">Lying-in clinic</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>BIRTH WEIGHT *</label>
+                  <input type="text" value={deliveryFormData.babyBirthWeight} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyBirthWeight: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} placeholder="e.g. 3.1 kg" />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>BIRTH LENGTH</label>
+                  <input type="text" value={deliveryFormData.babyBirthLength} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyBirthLength: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} placeholder="e.g. 49 cm" />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>DELIVERY TYPE</label>
+                  <select value={deliveryFormData.babyDeliveryType} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyDeliveryType: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="Normal Spontaneous Delivery">Normal Spontaneous Delivery</option>
+                    <option value="Cesarean Section">Cesarean Section</option>
+                    <option value="Assisted Delivery">Assisted Delivery</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>BIRTH OUTCOME</label>
+                  <select value={deliveryFormData.babyBirthOutcome} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyBirthOutcome: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="Alive">Alive</option>
+                    <option value="Stillborn">Stillborn</option>
+                    <option value="Deceased">Deceased</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>COMPLICATIONS</label>
+                  <select value={deliveryFormData.babyComplications} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyComplications: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </select>
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>COMPLICATIONS NOTES</label>
+                  <input type="text" value={deliveryFormData.babyComplicationsNotes} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyComplicationsNotes: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} placeholder="Describe complications if any" />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>VITAMIN K</label>
+                  <select value={deliveryFormData.babyVitaminK} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyVitaminK: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>EYE OINTMENT</label>
+                  <select value={deliveryFormData.babyEyeOintment} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyEyeOintment: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>BREASTFEEDING INITIATED</label>
+                  <select value={deliveryFormData.babyBreastfeeding} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyBreastfeeding: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="Yes">Yes</option>
+                    <option value="No">No</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>NEWBORN SCREENING</label>
+                  <select value={deliveryFormData.babyNewbornScreening} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyNewbornScreening: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="Pending">Pending</option>
+                    <option value="Completed">Completed</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>BCG GIVEN</label>
+                  <select value={deliveryFormData.babyBcgGiven} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyBcgGiven: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>BCG DATE</label>
+                  <input type="date" value={deliveryFormData.babyBcgDate} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyBcgDate: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>HEP B GIVEN</label>
+                  <select value={deliveryFormData.babyHepBGiven} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyHepBGiven: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }}>
+                    <option value="No">No</option>
+                    <option value="Yes">Yes</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>HEP B DATE</label>
+                  <input type="date" value={deliveryFormData.babyHepBDate} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyHepBDate: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>FIRST CHECKUP DATE *</label>
+                  <input type="date" value={deliveryFormData.babyFirstCheckupDate} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyFirstCheckupDate: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>ASSIGNED WORKER</label>
+                  <input type="text" value={deliveryFormData.babyAssignedWorker} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyAssignedWorker: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500 }} placeholder="Midwife / BHW" />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748B', display: 'block', marginBottom: '6px' }}>REMARKS</label>
+                  <textarea value={deliveryFormData.babyRemarks} onChange={(e) => setDeliveryFormData({ ...deliveryFormData, babyRemarks: e.target.value })} style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '0.9rem', fontWeight: 500, fontFamily: 'inherit', minHeight: '80px' }} placeholder="Additional remarks" />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                <button onClick={() => setShowDeliveryModal(false)} style={{ padding: '10px 24px', background: '#F1F5F9', color: '#64748B', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem' }}>Cancel</button>
+                <button onClick={async () => {
+                  // Build newborn summary for childcare case
+                  const newbornSummary = {
+                    dateOfBirth: deliveryFormData.babyDateOfBirth || null,
+                    timeOfBirth: deliveryFormData.babyTimeOfBirth || '',
+                    fullName: deliveryFormData.babyFullName || '',
+                    sex: deliveryFormData.babySex || '',
+                    placeOfBirth: deliveryFormData.babyPlaceOfBirth || '',
+                    birthWeight: deliveryFormData.babyBirthWeight || '',
+                    birthLength: deliveryFormData.babyBirthLength || '',
+                    deliveryType: deliveryFormData.babyDeliveryType || '',
+                    birthOutcome: deliveryFormData.babyBirthOutcome || '',
+                    complications: deliveryFormData.babyComplications || '',
+                    complicationsNotes: deliveryFormData.babyComplicationsNotes || '',
+                    vitaminK: deliveryFormData.babyVitaminK || '',
+                    eyeOintment: deliveryFormData.babyEyeOintment || '',
+                    breastfeeding: deliveryFormData.babyBreastfeeding || '',
+                    newbornScreening: deliveryFormData.babyNewbornScreening || '',
+                    bcgGiven: deliveryFormData.babyBcgGiven || '',
+                    bcgDate: deliveryFormData.babyBcgDate || null,
+                    hepBGiven: deliveryFormData.babyHepBGiven || '',
+                    hepBDate: deliveryFormData.babyHepBDate || null,
+                    firstCheckupDate: deliveryFormData.babyFirstCheckupDate || null,
+                    assignedWorker: deliveryFormData.babyAssignedWorker || '',
+                    remarks: deliveryFormData.babyRemarks || ''
+                  }
+
+                  const updatedCases = caseList.map(c => {
+                    if (c.id === 'prenatal') {
+                      // convert prenatal case into childcare case
+                      return {
+                        id: 'childcare',
+                        label: CASE_TYPES.childcare.label,
+                        name: CASE_TYPES.childcare.name,
+                        isDefault: c.isDefault || false,
+                        clinicalData: newbornSummary,
+                        prenatalSource: c.clinicalData || null,
+                        records: c.records || {
+                          consultations: [],
+                          prescriptions: [],
+                          labResults: [],
+                          immunizations: [],
+                          referrals: [],
+                          sputum: [],
+                          xray: [],
+                          adherence: [],
+                          treatment: [],
+                          followup: [],
+                          ultrasound: [],
+                          trimester: [],
+                          maternal: [],
+                          bpMonitoring: [],
+                          medication: [],
+                          glucose: [],
+                          complications: [],
+                          growth: [],
+                          development: []
+                        }
+                      }
+                    }
+                    return c
+                  })
+
+                  // If there is already a childcare case, preserve updatedCases as-is
+                  const finalCases = updatedCases
+
+                  setCaseList(finalCases)
+                  setSelectedCaseId('childcare')
+                  setShowDeliveryModal(false)
+
+                  if (onAddCase) {
+                    await onAddCase(patientId, finalCases)
+                  }
+                }} style={{ padding: '10px 24px', background: '#DB2777', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 700, cursor: 'pointer', fontSize: '0.9rem' }}>Save Delivery Details</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const EventSchema = new mongoose.Schema({
   title: { type: String, required: true },
   description: String,
+  notes: { type: String },
   date: { type: String, required: true },
   startTime: String,
   endTime: String,

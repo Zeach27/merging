@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useState } from "react"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { 
   faTimes,
@@ -16,6 +16,7 @@ import {
   faLungsVirus,
   faPlus
 } from "@fortawesome/free-solid-svg-icons"
+import NewCaseForm from "./NewCaseForm"
 
 const caseTypes = [
   { 
@@ -118,10 +119,29 @@ const caseTypes = [
 ]
 
 export default function CaseTypeSelector({ isOpen, onClose, onSelect, existingCases = [] }) {
+  const [selectedTypeForForm, setSelectedTypeForForm] = useState(null)
+
   if (!isOpen) return null
 
   const availableCases = caseTypes.filter(type => !existingCases.includes(type.id))
   const existingCaseDetails = caseTypes.filter(type => existingCases.includes(type.id))
+
+  const handleTypeClick = (typeId) => {
+    // open modal form instead of immediately calling onSelect
+    setSelectedTypeForForm(typeId)
+  }
+
+  const handleFormSave = async (data) => {
+    if (onSelect) {
+      await onSelect(selectedTypeForForm, data)
+    }
+    setSelectedTypeForForm(null)
+    if (onClose) onClose()
+  }
+
+  const handleFormClose = () => {
+    setSelectedTypeForForm(null)
+  }
 
   return (
     <div style={{
@@ -241,7 +261,7 @@ export default function CaseTypeSelector({ isOpen, onClose, onSelect, existingCa
               {availableCases.map(type => (
                 <button
                   key={type.id}
-                  onClick={() => onSelect(type.id)}
+                  onClick={() => handleTypeClick(type.id)}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -290,6 +310,14 @@ export default function CaseTypeSelector({ isOpen, onClose, onSelect, existingCa
           )}
         </div>
       </div>
+      {/* NewCaseForm modal overlay */}
+      {selectedTypeForForm && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', zIndex: 6000, padding: '1rem', overflowY: 'auto' }}>
+          <div style={{ width: '100%', maxWidth: '680px', margin: 'auto 0' }}>
+            <NewCaseForm caseType={selectedTypeForForm} onClose={handleFormClose} onSave={handleFormSave} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

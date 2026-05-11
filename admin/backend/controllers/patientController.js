@@ -1,6 +1,8 @@
 const Patient = require("../models/patient");
 const MedicalRecord = require("../models/record");
 const Appointment = require("../models/appointment");
+const { emitPatientRegistered } = require("../utils/realtime");
+const { ensureInitialRecord } = require("./recordController");
 
 exports.getPatients = async (req, res) => {
     try {
@@ -79,12 +81,27 @@ exports.addPatient = async (req, res) => {
 
         const newPatient = new Patient(patientData);
         await newPatient.save();
+        const savedPatient = newPatient.toObject();
+
+        await ensureInitialRecord({
+            patientId: savedPatient.patientId,
+            patientName: savedPatient.name,
+            age: savedPatient.age,
+            sex: savedPatient.gender,
+            category: savedPatient.category,
+            address: savedPatient.address,
+            contact: savedPatient.contact,
+            bloodType: savedPatient.bloodType,
+            lastVisit: savedPatient.lastVisit
+        });
+
+        emitPatientRegistered(savedPatient);
 
         // REMOVED: Automatic Medical Record Initialization
         // We no longer create a record/case here. It will be created 
         // when the user first visits the Medical History page for this patient.
 
-        res.status(201).json(newPatient);
+        res.status(201).json(savedPatient);
     } catch (err) {
         res.status(400).json({ message: err.message });
     }
@@ -110,6 +127,23 @@ exports.updatePatient = async (req, res) => {
             if (patientData.prenatalData.nextVisitDate && typeof patientData.prenatalData.nextVisitDate === 'string') {
                 patientData.prenatalData.nextVisitDate = new Date(patientData.prenatalData.nextVisitDate);
             }
+            if (patientData.prenatalData.deliveryData) {
+                if (patientData.prenatalData.deliveryData.babyDateOfBirth && typeof patientData.prenatalData.deliveryData.babyDateOfBirth === 'string') {
+                    patientData.prenatalData.deliveryData.babyDateOfBirth = new Date(patientData.prenatalData.deliveryData.babyDateOfBirth);
+                }
+                if (patientData.prenatalData.deliveryData.babyBcgDate && typeof patientData.prenatalData.deliveryData.babyBcgDate === 'string') {
+                    patientData.prenatalData.deliveryData.babyBcgDate = new Date(patientData.prenatalData.deliveryData.babyBcgDate);
+                }
+                if (patientData.prenatalData.deliveryData.babyHepBDate && typeof patientData.prenatalData.deliveryData.babyHepBDate === 'string') {
+                    patientData.prenatalData.deliveryData.babyHepBDate = new Date(patientData.prenatalData.deliveryData.babyHepBDate);
+                }
+                if (patientData.prenatalData.deliveryData.babyFirstCheckupDate && typeof patientData.prenatalData.deliveryData.babyFirstCheckupDate === 'string') {
+                    patientData.prenatalData.deliveryData.babyFirstCheckupDate = new Date(patientData.prenatalData.deliveryData.babyFirstCheckupDate);
+                }
+            }
+            if (patientData.prenatalData.status === 'Delivered') {
+                patientData.category = 'Pediatric';
+            }
         }
         
         // Convert TB DOTS data dates
@@ -127,6 +161,25 @@ exports.updatePatient = async (req, res) => {
             patientData,
             { new: true, runValidators: true }
         );
+        // Ensure the medical record is initialized/updated to reflect patient changes
+        try {
+            if (updatedPatient && updatedPatient.patientId) {
+                await ensureInitialRecord({
+                    patientId: updatedPatient.patientId,
+                    patientName: updatedPatient.name,
+                    age: updatedPatient.age,
+                    sex: updatedPatient.gender,
+                    category: updatedPatient.category,
+                    address: updatedPatient.address,
+                    contact: updatedPatient.contact,
+                    bloodType: updatedPatient.bloodType,
+                    lastVisit: updatedPatient.lastVisit
+                });
+            }
+        } catch (syncErr) {
+            console.error('Failed to sync medical record after patient update:', syncErr);
+        }
+
         res.json(updatedPatient);
     } catch (err) {
         res.status(400).json({ message: err.message });

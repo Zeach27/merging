@@ -15,14 +15,15 @@ import {
   faVial,
   faUsers,
   faFileMedical,
-  faPlus,
   faSync,
   faHeartbeat
 } from "@fortawesome/free-solid-svg-icons"
 import PatientRecordProfile from "../features/medical-history/PatientRecordProfile"
 import axios from "axios"
+import { io } from "socket.io-client"
 
 const API_BASE = "http://localhost:5000/api"
+const SOCKET_BASE = "http://localhost:5000"
 const RESIDENTS_API = `${API_BASE}/residents`
 const RECORDS_API = `${API_BASE}/records`
 
@@ -62,8 +63,8 @@ const isCaseEmpty = (caseItem) => {
 }
 
 const normalizeEntries = (entries, prefix) => (Array.isArray(entries) ? entries : []).map((entry, index) => ({
-  ...entry,
-  id: entry.id || entry._id || `${prefix}-${index}`
+  ...(entry && typeof entry === 'object' ? entry : { value: entry }),
+  id: (entry && typeof entry === 'object' && (entry.id || entry._id)) || `${prefix}-${index}`
 }))
 
 const normalizeCaseRecords = (cases) => {
@@ -534,6 +535,30 @@ const [debouncedSearch, setDebouncedSearch] = useState("")
 
   useEffect(() => {
     fetchMedicalRecords()
+  }, [fetchMedicalRecords])
+
+  useEffect(() => {
+    const socket = io(SOCKET_BASE, {
+      transports: ["websocket"],
+    })
+
+    const handlePatientRegistered = async (patient) => {
+      if (!patient?.patientId) return
+
+      try {
+        await fetchMedicalRecords()
+        setSelectedPatientId(patient.patientId)
+      } catch (error) {
+        console.error("Error syncing new patient to medical records:", error)
+      }
+    }
+
+    socket.on("patient:registered", handlePatientRegistered)
+
+    return () => {
+      socket.off("patient:registered", handlePatientRegistered)
+      socket.disconnect()
+    }
   }, [fetchMedicalRecords])
 
   useEffect(() => {
@@ -1226,25 +1251,6 @@ const [debouncedSearch, setDebouncedSearch] = useState("")
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#92400E' }}>{formatDate(record.lastVisit)}</span>
                   </div>
 
-                  {record.cases && record.cases.length > 0 && (
-                    <div style={{ marginBottom: '1rem' }}>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        {record.cases.map(caseItem => (
-                          <span key={caseItem.id} style={{
-                            padding: '4px 10px',
-                            borderRadius: '12px',
-                            fontSize: '0.65rem',
-                            fontWeight: 700,
-                            background: '#E0E7FF',
-                            color: '#4F46E5'
-                          }}>
-                            {caseItem.label}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
                   <button
                     onClick={(e) => { e.stopPropagation(); handleViewRecord(record.patientId) }}
                     style={{
@@ -1266,29 +1272,6 @@ const [debouncedSearch, setDebouncedSearch] = useState("")
                   >
                     <FontAwesomeIcon icon={faEye} />
                     View Record
-                  </button>
-                  <button
-                    onClick={(e) => { e.stopPropagation(); { handleViewRecord(record.patientId) } }}
-                    style={{
-                      width: '100%',
-                      padding: '0.75rem',
-                      background: 'linear-gradient(135deg, #10B981, #059669)',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '12px',
-                      fontWeight: 700,
-                      fontSize: '0.8rem',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      boxShadow: '0 4px 12px rgba(16,185,129,0.3)',
-                      marginTop: '8px'
-                    }}
-                  >
-                    <FontAwesomeIcon icon={faPlus} />
-                    Add New Cases
                   </button>
                 </div>
               </div>

@@ -1,6 +1,28 @@
 const MedicalRecord = require("../models/record");
 const Patient = require("../models/patient");
 
+const CASE_RECORD_KEYS = [
+  "consultations",
+  "prescriptions",
+  "labResults",
+  "immunizations",
+  "referrals",
+  "sputum",
+  "xray",
+  "adherence",
+  "treatment",
+  "followup",
+  "ultrasound",
+  "trimester",
+  "maternal",
+  "bpMonitoring",
+  "medication",
+  "glucose",
+  "complications",
+  "growth",
+  "development",
+];
+
 const normalizeCaseId = (rawId) => {
   const value = (rawId || "opd").toString().trim().toLowerCase();
   if (value === "tb dots" || value === "tb-dots" || value === "tuberculosis") return "tb";
@@ -11,6 +33,119 @@ const normalizeCaseId = (rawId) => {
   return value;
 };
 
+const buildEmptyCaseRecords = () => {
+  return CASE_RECORD_KEYS.reduce((acc, key) => {
+    acc[key] = [];
+    return acc;
+  }, {});
+};
+
+const normalizeCaseRecords = (records = {}) => {
+  const normalized = buildEmptyCaseRecords();
+
+  if (!records || typeof records !== "object") {
+    return normalized;
+  }
+
+  for (const key of CASE_RECORD_KEYS) {
+    if (Array.isArray(records[key])) {
+      normalized[key] = records[key];
+    }
+  }
+
+  return normalized;
+};
+
+const resolveCaseMeta = (caseItem = {}) => {
+  const source = caseItem.category || caseItem.label || caseItem.name || caseItem.id;
+  const mapped = normalizeCategoryToCase(source);
+
+  return {
+    id: normalizeCaseId(caseItem.id || mapped.id),
+    label: caseItem.label || mapped.label,
+    name: caseItem.name || mapped.name,
+    category: caseItem.category || mapped.category,
+  };
+};
+
+const resolveVisibleCaseLabel = (caseItem = {}, meta = resolveCaseMeta(caseItem)) => {
+  const label = (caseItem.label || "").toString().trim();
+
+  if (!label || label.toLowerCase() === "previous" || label.toLowerCase() === "active") {
+    return meta.label || meta.name || meta.id;
+  }
+
+  return label;
+};
+
+const normalizeCaseEntry = (caseItem = {}, { active = false } = {}) => {
+  const meta = resolveCaseMeta(caseItem);
+  const originalLabel = caseItem.originalLabel || resolveVisibleCaseLabel(caseItem, meta);
+
+  return {
+    ...caseItem,
+    id: meta.id,
+    category: meta.category,
+    name: meta.name,
+    originalLabel,
+    label: originalLabel,
+    status: active ? "Active" : "Previous",
+    isDefault: active,
+    records: normalizeCaseRecords(caseItem.records),
+  };
+};
+
+const normalizeCaseCollection = (cases = [], preferredActiveCaseId = null) => {
+  if (!Array.isArray(cases) || cases.length === 0) {
+    return [];
+  }
+
+  const deduped = [];
+  const seen = new Set();
+
+  for (const caseItem of cases) {
+    if (!caseItem) continue;
+
+    const normalizedId = normalizeCaseId(caseItem.id);
+    if (seen.has(normalizedId)) continue;
+
+    seen.add(normalizedId);
+    deduped.push({ ...caseItem, id: normalizedId });
+  }
+
+  if (deduped.length === 0) {
+    return [];
+  }
+
+  let activeIndex = -1;
+  if (preferredActiveCaseId) {
+    activeIndex = deduped.findIndex((caseItem) => normalizeCaseId(caseItem.id) === normalizeCaseId(preferredActiveCaseId));
+  }
+
+  if (activeIndex < 0) {
+    activeIndex = deduped.findIndex((caseItem) => caseItem.status === "Active" || caseItem.isDefault);
+  }
+
+  if (activeIndex < 0) {
+    activeIndex = 0;
+  }
+
+  const ordered = [deduped[activeIndex], ...deduped.filter((_, index) => index !== activeIndex)];
+  return ordered.map((caseItem, index) => normalizeCaseEntry(caseItem, { active: index === 0 }));
+};
+
+const sanitizeRecord = (recordDoc) => {
+  const record = recordDoc?.toObject ? recordDoc.toObject() : { ...recordDoc };
+  const cases = normalizeCaseCollection(record.cases);
+  record.cases = cases;
+
+  if (cases[0]?.category) {
+    record.category = cases[0].category;
+  }
+
+  return record;
+};
+
 const isCaseEmpty = (caseItem) => {
   const records = caseItem?.records || {};
   return Object.values(records).every((value) => !Array.isArray(value) || value.length === 0);
@@ -19,6 +154,27 @@ const isCaseEmpty = (caseItem) => {
 const findCaseIndexById = (cases = [], caseId) => {
   const normalizedTarget = normalizeCaseId(caseId);
   return cases.findIndex((c) => normalizeCaseId(c.id) === normalizedTarget);
+};
+
+const safeString = (value, fallback = '') => {
+  if (value === null || value === undefined) return fallback;
+  return typeof value === 'string' ? value : String(value);
+};
+
+const buildConsultation = (consultationData = {}) => {
+  const today = new Date().toISOString().split('T')[0];
+
+  return {
+    id: `CON-${Date.now()}`,
+    date: safeString(consultationData.date, today),
+    chiefComplaint: safeString(consultationData.chiefComplaint),
+    diagnosis: safeString(consultationData.diagnosis),
+    treatment: safeString(consultationData.treatment),
+    notes: safeString(consultationData.notes),
+    bloodPressure: safeString(consultationData.bloodPressure),
+    temperature: safeString(consultationData.temperature),
+    weight: safeString(consultationData.weight),
+  };
 };
 
 const normalizeCategoryToCase = (rawCategory) => {
@@ -52,95 +208,130 @@ const normalizeCategoryToCase = (rawCategory) => {
   return { category: "OPD", id: "opd", label: "OPD", name: "General OPD" };
 };
 
-exports.createInitialRecord = async (req, res) => {
-  try {
-    const { patientId, patientName, age, sex, category, address, contact, bloodType, lastVisit } = req.body;
+const buildInitialRecordPayload = async (input = {}) => {
+  const {
+    patientId,
+    patientName,
+    age,
+    sex,
+    category,
+    address,
+    contact,
+    bloodType,
+    lastVisit
+  } = input;
 
-    if (!patientId) {
-      return res.status(400).json({ message: "patientId is required" });
+  if (!patientId) {
+    throw new Error("patientId is required");
+  }
+
+  const patient = await Patient.findOne({ patientId });
+
+  const resolvedPatientName = patientName || patient?.name || "";
+  const resolvedCategory = category || patient?.category || "OPD";
+  const resolvedAge = age ?? patient?.age ?? 0;
+  const resolvedSex = sex || patient?.gender || "Unknown";
+  const resolvedAddress = address || patient?.address || "";
+  const resolvedContact = contact || patient?.contact || "";
+  const resolvedBloodType = bloodType || patient?.bloodType || "Unknown";
+  const resolvedLastVisit =
+    lastVisit ||
+    (patient?.lastVisit ? new Date(patient.lastVisit).toISOString().split("T")[0] : null) ||
+    new Date().toISOString().split("T")[0];
+
+  const mappedCase = normalizeCategoryToCase(resolvedCategory);
+
+  return {
+    patientId,
+    resolvedPatientName,
+    resolvedCategory,
+    resolvedAge,
+    resolvedSex,
+    resolvedAddress,
+    resolvedContact,
+    resolvedBloodType,
+    resolvedLastVisit,
+    mappedCase,
+  };
+};
+
+const ensureInitialRecord = async (input = {}) => {
+  const {
+    patientId,
+    resolvedPatientName,
+    resolvedCategory,
+    resolvedAge,
+    resolvedSex,
+    resolvedAddress,
+    resolvedContact,
+    resolvedBloodType,
+    resolvedLastVisit,
+    mappedCase,
+  } = await buildInitialRecordPayload(input);
+
+  const existing = await MedicalRecord.findOne({ patientId });
+  if (existing) {
+    let changed = false;
+
+    if (!existing.patientName && resolvedPatientName) {
+      existing.patientName = resolvedPatientName;
+      changed = true;
+    }
+    if ((!existing.category || existing.category === "OPD") && mappedCase.category !== "OPD") {
+      existing.category = mappedCase.category;
+      changed = true;
+    }
+    if (!existing.sex && resolvedSex) {
+      existing.sex = resolvedSex;
+      changed = true;
+    }
+    if ((!existing.age || existing.age === 0) && typeof resolvedAge === "number") {
+      existing.age = resolvedAge;
+      changed = true;
+    }
+    if (!existing.address && resolvedAddress) {
+      existing.address = resolvedAddress;
+      changed = true;
+    }
+    if (!existing.contact && resolvedContact) {
+      existing.contact = resolvedContact;
+      changed = true;
+    }
+    if (!existing.bloodType && resolvedBloodType) {
+      existing.bloodType = resolvedBloodType;
+      changed = true;
     }
 
-    const patient = await Patient.findOne({ patientId });
+    if (!Array.isArray(existing.cases)) {
+      existing.cases = [];
+      changed = true;
+    }
 
-    const resolvedPatientName = patientName || patient?.name || "";
-    const resolvedCategory = category || patient?.category || "OPD";
-    const resolvedAge = age ?? patient?.age ?? 0;
-    const resolvedSex = sex || patient?.gender || "Unknown";
-    const resolvedAddress = address || patient?.address || "";
-    const resolvedContact = contact || patient?.contact || "";
-    const resolvedBloodType = bloodType || patient?.bloodType || "Unknown";
-    const resolvedLastVisit =
-      lastVisit ||
-      (patient?.lastVisit ? new Date(patient.lastVisit).toISOString().split("T")[0] : null) ||
-      new Date().toISOString().split("T")[0];
-
-    const mappedCase = normalizeCategoryToCase(resolvedCategory);
-
-    console.log("Creating initial record for:", resolvedPatientName || patientId, "Category:", mappedCase.category);
-
-    const existing = await MedicalRecord.findOne({ patientId });
-    if (existing) {
-      let changed = false;
-
-      if (!existing.patientName && resolvedPatientName) {
-        existing.patientName = resolvedPatientName;
-        changed = true;
-      }
-      if ((!existing.category || existing.category === "OPD") && mappedCase.category !== "OPD") {
-        existing.category = mappedCase.category;
-        changed = true;
-      }
-      if (!existing.sex && resolvedSex) {
-        existing.sex = resolvedSex;
-        changed = true;
-      }
-      if ((!existing.age || existing.age === 0) && typeof resolvedAge === "number") {
-        existing.age = resolvedAge;
-        changed = true;
-      }
-      if (!existing.address && resolvedAddress) {
-        existing.address = resolvedAddress;
-        changed = true;
-      }
-      if (!existing.contact && resolvedContact) {
-        existing.contact = resolvedContact;
-        changed = true;
-      }
-      if (!existing.bloodType && resolvedBloodType) {
-        existing.bloodType = resolvedBloodType;
-        changed = true;
-      }
-
-      if (!Array.isArray(existing.cases)) {
-        existing.cases = [];
-        changed = true;
-      }
-
-      const seen = new Set();
-      existing.cases = existing.cases
-        .map((c) => ({ ...c, id: normalizeCaseId(c.id) }))
-        .filter((c) => {
-          if (seen.has(c.id)) {
-            changed = true;
-            return false;
-          }
-          seen.add(c.id);
-          return true;
-        });
-
-      const hasMappedCase = existing.cases.some((c) => c.id === mappedCase.id);
-      if (!hasMappedCase) {
-        const emptyOpdIndex = existing.cases.findIndex((c) => c.id === "opd" && isCaseEmpty(c));
-        if (mappedCase.id !== "opd" && emptyOpdIndex >= 0) {
-          existing.cases[emptyOpdIndex] = {
-            ...existing.cases[emptyOpdIndex],
-            id: mappedCase.id,
-            label: mappedCase.label,
-            name: mappedCase.name,
-            isDefault: true,
-          };
+    const seen = new Set();
+    existing.cases = existing.cases
+      .map((c) => ({ ...c, id: normalizeCaseId(c.id) }))
+      .filter((c) => {
+        if (seen.has(c.id)) {
           changed = true;
-        } else {
+          return false;
+        }
+        seen.add(c.id);
+        return true;
+      });
+
+    const hasMappedCase = existing.cases.some((c) => c.id === mappedCase.id);
+    if (!hasMappedCase) {
+      const emptyOpdIndex = existing.cases.findIndex((c) => c.id === "opd" && isCaseEmpty(c));
+      if (mappedCase.id !== "opd" && emptyOpdIndex >= 0) {
+        existing.cases[emptyOpdIndex] = {
+          ...existing.cases[emptyOpdIndex],
+          id: mappedCase.id,
+          label: mappedCase.label,
+          name: mappedCase.name,
+          isDefault: true,
+        };
+        changed = true;
+      } else {
         existing.cases.push({
           id: mappedCase.id,
           label: mappedCase.label,
@@ -154,41 +345,99 @@ exports.createInitialRecord = async (req, res) => {
           }
         });
         changed = true;
-        }
       }
-
-      if (changed) {
-        await existing.save();
-      }
-
-      return res.status(200).json(existing);
     }
 
-    const newRecord = new MedicalRecord({
-      patientId,
-      patientName: resolvedPatientName,
-      age: resolvedAge,
-      sex: resolvedSex,
-      category: mappedCase.category,
-      address: resolvedAddress,
-      contact: resolvedContact,
-      bloodType: resolvedBloodType,
-      lastVisit: resolvedLastVisit,
-      cases: [{
-        id: mappedCase.id,
-        label: mappedCase.label,
-        name: mappedCase.name,
-        isDefault: true,
-        records: {
-          consultations: [], prescriptions: [], labResults: [], immunizations: [], referrals: [],
-          sputum: [], xray: [], adherence: [], treatment: [], followup: [],
-          ultrasound: [], trimester: [], maternal: [], bpMonitoring: [],
-          medication: [], glucose: [], complications: [], growth: [], development: []
-        }
-      }]
-    });
+    // Ensure the mapped case becomes the active/current case for the record
+    try {
+      existing.cases = normalizeCaseCollection(existing.cases, mappedCase.id);
+      if (existing.category !== mappedCase.category) {
+        existing.category = mappedCase.category;
+        changed = true;
+      }
+    } catch (e) {
+      // Non-fatal: keep previous state and log
+      console.error('Failed to reorder/normalize cases for record sync:', e);
+    }
 
-    const savedRecord = await newRecord.save();
+    // If the patient has prenatal data and mapped case is prenatal, copy into case records
+    try {
+      const patientDoc = await Patient.findOne({ patientId });
+      if (patientDoc && mappedCase.id === 'prenatal' && patientDoc.prenatalData) {
+        const caseIndex = existing.cases.findIndex((c) => c.id === 'prenatal');
+        if (caseIndex >= 0) {
+          const prenatal = patientDoc.prenatalData;
+          if (!existing.cases[caseIndex].records) existing.cases[caseIndex].records = {};
+          // store full prenatal object in 'maternal' and also keep trimester metadata
+          existing.cases[caseIndex].records.maternal = existing.cases[caseIndex].records.maternal || [];
+          existing.cases[caseIndex].records.maternal.unshift(prenatal);
+          if (prenatal.trimester) {
+            existing.cases[caseIndex].records.trimester = existing.cases[caseIndex].records.trimester || [];
+            existing.cases[caseIndex].records.trimester.unshift(prenatal.trimester);
+          }
+          existing.markModified && existing.markModified('cases');
+          changed = true;
+        }
+      }
+    } catch (e) {
+      console.error('Failed to merge prenatal data into medical record cases:', e);
+    }
+
+    if (changed) {
+      await existing.save();
+    }
+
+    return existing;
+  }
+
+  const newRecord = new MedicalRecord({
+    patientId,
+    patientName: resolvedPatientName,
+    age: resolvedAge,
+    sex: resolvedSex,
+    category: mappedCase.category,
+    address: resolvedAddress,
+    contact: resolvedContact,
+    bloodType: resolvedBloodType,
+    lastVisit: resolvedLastVisit,
+    cases: [{
+      id: mappedCase.id,
+      label: mappedCase.label,
+      name: mappedCase.name,
+      isDefault: true,
+      records: {
+        consultations: [], prescriptions: [], labResults: [], immunizations: [], referrals: [],
+        sputum: [], xray: [], adherence: [], treatment: [], followup: [],
+        ultrasound: [], trimester: [], maternal: [], bpMonitoring: [],
+        medication: [], glucose: [], complications: [], growth: [], development: []
+      }
+    }]
+  });
+
+  // If patient prenatal data is available and mapped case is prenatal, seed the new case with that data
+  try {
+    const patientDoc = await Patient.findOne({ patientId });
+    if (patientDoc && mappedCase.id === 'prenatal' && patientDoc.prenatalData) {
+      const prenatal = patientDoc.prenatalData;
+      if (Array.isArray(newRecord.cases) && newRecord.cases[0]) {
+        newRecord.cases[0].records.maternal = [prenatal];
+        if (prenatal.trimester) {
+          newRecord.cases[0].records.trimester = [prenatal.trimester];
+        }
+        newRecord.category = mappedCase.category;
+      }
+    }
+  } catch (e) {
+    console.error('Failed to seed prenatal data into new medical record:', e);
+  }
+
+  return newRecord.save();
+};
+
+exports.createInitialRecord = async (req, res) => {
+  try {
+    const savedRecord = await ensureInitialRecord(req.body);
+
     console.log("Successfully created record for:", savedRecord.patientName || savedRecord.patientId);
     res.status(201).json(savedRecord);
   } catch (err) {
@@ -196,6 +445,8 @@ exports.createInitialRecord = async (req, res) => {
     res.status(400).json({ message: err.message });
   }
 };
+
+exports.ensureInitialRecord = ensureInitialRecord;
 
 exports.getRecords = async (req, res) => {
   try {
@@ -221,7 +472,7 @@ exports.getRecords = async (req, res) => {
     }
     
     const records = await MedicalRecord.find(query).sort({ lastVisit: -1 });
-    res.json(records);
+    res.json(records.map((record) => sanitizeRecord(record)));
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -233,7 +484,7 @@ exports.getRecordByPatientId = async (req, res) => {
     if (!record) {
       return res.status(404).json({ message: "Record not found" });
     }
-    res.json(record);
+    res.json(sanitizeRecord(record));
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -262,7 +513,7 @@ exports.updateRecord = async (req, res) => {
     const updated = await MedicalRecord.findOneAndUpdate(
       { patientId: req.params.patientId },
       req.body,
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!updated) {
       return res.status(404).json({ message: "Record not found" });
@@ -280,20 +531,46 @@ exports.updateCases = async (req, res) => {
     if (!record) {
       return res.status(404).json({ message: "Record not found" });
     }
-    
-    if (!record.cases) {
-      record.cases = [];
+
+    const incomingCases = Array.isArray(cases) ? cases.filter(Boolean) : [cases].filter(Boolean);
+    if (incomingCases.length === 0) {
+      return res.status(400).json({ message: "Case data is required" });
     }
-    
-    const existingCaseIndex = record.cases.findIndex(c => c.id === cases.id);
-    if (existingCaseIndex >= 0) {
-      record.cases[existingCaseIndex] = cases;
-    } else {
-      record.cases.push(cases);
-    }
-    
+
+    const activeCaseInput = incomingCases[0];
+    const activeCaseId = normalizeCaseId(activeCaseInput.id || activeCaseInput.label || activeCaseInput.category);
+
+    const existingCases = Array.isArray(record.cases) ? record.cases : [];
+    const existingCaseIndex = existingCases.findIndex((caseItem) => normalizeCaseId(caseItem.id) === activeCaseId);
+    const existingCase = existingCaseIndex >= 0 ? existingCases[existingCaseIndex] : null;
+
+    const mergedActiveCase = normalizeCaseEntry(
+      {
+        ...existingCase,
+        ...activeCaseInput,
+        records: Object.keys(activeCaseInput.records || {}).length > 0
+          ? { ...(existingCase?.records || {}), ...activeCaseInput.records }
+          : existingCase?.records,
+      },
+      { active: true }
+    );
+
+    const remainingCases = existingCases.filter((caseItem) => normalizeCaseId(caseItem.id) !== activeCaseId);
+    record.cases = normalizeCaseCollection([mergedActiveCase, ...remainingCases], activeCaseId);
+    record.category = record.cases[0]?.category || record.category;
+    record.markModified("cases");
+
     await record.save();
-    res.json(record);
+
+    if (record.category) {
+      await Patient.findOneAndUpdate(
+        { patientId: req.params.patientId },
+        { category: record.category },
+        { returnDocument: 'before' }
+      );
+    }
+
+    res.json(sanitizeRecord(record));
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
@@ -308,10 +585,7 @@ exports.addConsultation = async (req, res) => {
       return res.status(404).json({ message: "Record not found" });
     }
     
-    const consultation = {
-      id: `CON-${Date.now()}`,
-      ...consultationData
-    };
+    const consultation = buildConsultation(consultationData);
     
     // Ensure cases array exists
     if (!record.cases) record.cases = [];
@@ -319,6 +593,37 @@ exports.addConsultation = async (req, res) => {
     const effectiveCaseType = normalizeCaseId(caseType || 'opd');
     let caseIndex = findCaseIndexById(record.cases, effectiveCaseType);
     
+    if (caseIndex === -1 && effectiveCaseType !== 'opd') {
+      record.cases.push({
+        id: effectiveCaseType,
+        label: effectiveCaseType === 'childcare' ? 'Child Care' : effectiveCaseType.toUpperCase(),
+        name: effectiveCaseType === 'childcare' ? 'Child Care' : effectiveCaseType.toUpperCase(),
+        isDefault: false,
+        records: {
+          consultations: [],
+          prescriptions: [],
+          labResults: [],
+          immunizations: [],
+          referrals: [],
+          sputum: [],
+          xray: [],
+          adherence: [],
+          treatment: [],
+          followup: [],
+          ultrasound: [],
+          trimester: [],
+          maternal: [],
+          bpMonitoring: [],
+          medication: [],
+          glucose: [],
+          complications: [],
+          growth: [],
+          development: []
+        }
+      });
+      caseIndex = record.cases.length - 1;
+    }
+
     // If case doesn't exist and we're using 'opd' (or no type specified), create it
     if (caseIndex === -1 && (effectiveCaseType === 'opd' || !caseType)) {
       record.cases.push({

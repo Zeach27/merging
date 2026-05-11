@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../viewmodels/auth_viewmodel.dart';
 import '../utils/theme.dart';
@@ -17,6 +17,7 @@ class _RegisterViewState extends State<RegisterView> {
   final _lastNameController = TextEditingController();
   DateTime? _selectedBirthday;
   String? _selectedGender;
+  String? _selectedRegion;
   String _selectedCivilStatus = "Single";
 
   // Contact Info
@@ -59,6 +60,8 @@ class _RegisterViewState extends State<RegisterView> {
       return;
     }
 
+    final age = _calculateAge(_selectedBirthday!).toString();
+
     if (_selectedBarangay == null || _selectedBarangay!.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -84,6 +87,13 @@ class _RegisterViewState extends State<RegisterView> {
       return;
     }
 
+    if (_selectedRegion == null || _selectedRegion!.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please select your region')));
+      return;
+    }
+
     final viewModel = Provider.of<AuthViewModel>(context, listen: false);
     final success = await viewModel.register(
       _firstNameController.text.trim(),
@@ -95,6 +105,8 @@ class _RegisterViewState extends State<RegisterView> {
       _selectedBirthday!.toIso8601String(),
       _selectedGender,
       _selectedCivilStatus,
+      age,
+      _selectedRegion!,
       _purokController.text.trim(),
       _selectedBarangay!,
       _municipalityController.text.trim(),
@@ -124,6 +136,16 @@ class _RegisterViewState extends State<RegisterView> {
         _selectedBirthday = picked;
       });
     }
+  }
+
+  int _calculateAge(DateTime birthDate) {
+    final today = DateTime.now();
+    var age = today.year - birthDate.year;
+    if (today.month < birthDate.month ||
+        (today.month == birthDate.month && today.day < birthDate.day)) {
+      age--;
+    }
+    return age;
   }
 
   @override
@@ -380,6 +402,51 @@ class _RegisterViewState extends State<RegisterView> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildLabel('AGE'),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium!
+                                        .color!
+                                        .withOpacity(0.2),
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                  color: Theme.of(
+                                    context,
+                                  ).scaffoldBackgroundColor,
+                                ),
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _selectedBirthday == null
+                                      ? '--'
+                                      : _calculateAge(_selectedBirthday!).toString(),
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).textTheme.bodyLarge?.color,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
                     _buildLabel('CIVIL STATUS'),
                     Row(
                       children: ['Single', 'Married', 'Widowed'].map((status) {
@@ -568,6 +635,63 @@ class _RegisterViewState extends State<RegisterView> {
                     _buildTextField(
                       controller: _provinceController,
                       hintText: 'e.g. Nueva Ecija',
+                    ),
+                    const SizedBox(height: 16),
+                    _buildLabel('REGION'),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium!.color!.withOpacity(0.2),
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          isExpanded: true,
+                          dropdownColor: Theme.of(context).colorScheme.surface,
+                          hint: Text(
+                            "Select Region",
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).textTheme.bodyMedium?.color,
+                              fontSize: 14,
+                            ),
+                          ),
+                          value: _selectedRegion,
+                          icon: Icon(
+                            Icons.keyboard_arrow_down,
+                            color: Theme.of(
+                              context,
+                            ).textTheme.bodyMedium?.color,
+                          ),
+                          items: ['Region I', 'Region II', 'Region III', 'Region IV', 'Region V', 'Region VI', 'Region VII', 'Region VIII', 'Region IX', 'Region X', 'Region XI', 'Region XII', 'SOCCSKSARGEN', 'CAR', 'MIMAROPA', 'NCR', 'BARMM'].map(
+                            (String value) {
+                              return DropdownMenuItem<String>(
+                                value: value,
+                                child: Text(
+                                  value,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Theme.of(
+                                      context,
+                                    ).textTheme.bodyLarge?.color,
+                                  ),
+                                ),
+                              );
+                            },
+                          ).toList(),
+                          onChanged: (val) {
+                            setState(() {
+                              _selectedRegion = val;
+                            });
+                          },
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     _buildLabel('STREET / HOUSE NO. (OPTIONAL)'),
@@ -828,7 +952,7 @@ class _RegisterViewState extends State<RegisterView> {
         letterSpacing: 2.0,
       ),
       decoration: InputDecoration(
-        hintText: '••••••••',
+        hintText: 'ΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇóΓÇó',
         hintStyle: TextStyle(
           color: Theme.of(context).textTheme.bodyMedium?.color,
           fontSize: 14,

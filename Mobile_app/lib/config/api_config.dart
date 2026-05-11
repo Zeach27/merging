@@ -1,8 +1,8 @@
 import 'dart:io';
 
 class ApiConfig {
-  // Override at runtime when testing on a real device over Wi-Fi:
-  // flutter run --dart-define=API_BASE_URL=http://192.168.x.x:5000
+  // USB Debugging: Use 'adb reverse tcp:5000 tcp:5000' to forward host backend to device
+  // Wi-Fi: flutter run --dart-define=API_BASE_URL=http://192.168.x.x:5000
   static const String _apiBaseUrlFromEnv = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: '',

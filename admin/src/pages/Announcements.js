@@ -24,8 +24,8 @@ export default function Announcements() {
   const [filterTab, setFilterTab] = useState("All"); 
   
   const [formData, setFormData] = useState({
-        title: "", content: "", category: "General", priority: "Medium",
-    date: "", startTime: "", endTime: "", location: "", target: "All Residents", isPinned: false
+                title: "", content: "", notes: "", category: "General", priority: "Medium",
+        date: "", startTime: "", endTime: "", location: "", target: "All Residents", isPinned: false
   });
 
   useEffect(() => {
@@ -61,6 +61,7 @@ export default function Announcements() {
       setFormData({
           title: item.title,
           content: item.content || item.description,
+          notes: item.notes || "",
           category: item.category || "General",
           priority: item.priority || "Medium",
           date: item.date || "",
@@ -75,16 +76,18 @@ export default function Announcements() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    try {
+      try {
       const payload = postType === "announcement" ? {
           title: formData.title,
           content: formData.content,
+          notes: formData.notes,
           category: formData.category,
           priority: formData.priority,
           author: formData.author || undefined
       } : {
           title: formData.title,
           description: formData.content,
+          notes: formData.notes,
           date: formData.date,
           startTime: formData.startTime,
           endTime: formData.endTime || undefined,
@@ -116,7 +119,7 @@ export default function Announcements() {
   const resetForm = () => {
       setIsEditing(false);
       setCurrentId(null);
-      setFormData({ title: "", content: "", category: "General", priority: "Medium", date: "", startTime: "", endTime: "", location: "", capacityTotal: "", capacityTaken: "", status: "Upcoming", target: "All Residents", isPinned: false });
+      setFormData({ title: "", content: "", notes: "", category: "General", priority: "Medium", date: "", startTime: "", endTime: "", location: "", capacityTotal: "", capacityTaken: "", status: "Upcoming", target: "All Residents", isPinned: false });
   };
 
   const handleDelete = async (id, type) => {
@@ -342,6 +345,7 @@ export default function Announcements() {
                   </div>
               )}
               <textarea placeholder="Instruction details..." value={formData.content} required style={{ width: '100%', padding: '1rem', borderRadius: '16px', border: '1px solid #E2E8F0', minHeight: '120px', outline: 'none', fontSize: '0.875rem', lineHeight: 1.6 }} onChange={e => setFormData({...formData, content: e.target.value})} />
+              <textarea placeholder="Notes / Highlights (optional)..." value={formData.notes} style={{ width: '100%', padding: '0.875rem', borderRadius: '12px', border: '1px solid #E2E8F0', minHeight: '80px', outline: 'none', fontSize: '0.85rem', lineHeight: 1.5 }} onChange={e => setFormData({...formData, notes: e.target.value})} />
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <input type="checkbox" id="pinPost" checked={formData.isPinned} onChange={e => setFormData({...formData, isPinned: e.target.checked})} style={{ width: '18px', height: '18px' }} />
                   <label htmlFor="pinPost" style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#475569', cursor: 'pointer' }}>Pin this intel to the top of the feed</label>

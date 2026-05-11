@@ -2,6 +2,15 @@
 
 A new Flutter project.
 
+## USB Debugging on Real Device
+
+1. Ensure backend is running: `cd admin/backend && npm start`
+2. Connect Android device via USB with debugging enabled
+3. Run: `adb reverse tcp:5000 tcp:5000`
+4. Launch app: `flutter run`
+
+The app connects to `http://localhost:5000/api` which now tunnels through USB to your backend.
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.

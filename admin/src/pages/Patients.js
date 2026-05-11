@@ -113,6 +113,7 @@ export default function Patients() {
     allergies: [],
     surgeries: [],
     medications: [],
+    prenatalStatus: "Active",
     prenatalGestationalWeek: "",
     prenatalTrimester: "2nd Trimester",
     prenatalDueDate: "",
@@ -122,6 +123,28 @@ export default function Patients() {
     prenatalNextVisitDate: "",
     prenatalNextVisitTime: "",
     prenatalNextVisitLocation: "",
+    prenatalBabyFullName: "",
+    prenatalBabyDateOfBirth: "",
+    prenatalBabyTimeOfBirth: "",
+    prenatalBabySex: "Male",
+    prenatalBabyPlaceOfBirth: "",
+    prenatalBabyBirthWeight: "",
+    prenatalBabyBirthLength: "",
+    prenatalBabyDeliveryType: "Normal Spontaneous Delivery",
+    prenatalBabyBirthOutcome: "Alive",
+    prenatalBabyComplications: "No",
+    prenatalBabyComplicationsNotes: "",
+    prenatalVitaminK: "Yes",
+    prenatalEyeOintment: "Yes",
+    prenatalBreastfeeding: "Yes",
+    prenatalNewbornScreening: "Pending",
+    prenatalBcgGiven: "No",
+    prenatalBcgDate: "",
+    prenatalHepBGiven: "No",
+    prenatalHepBDate: "",
+    prenatalFirstCheckupDate: "",
+    prenatalAssignedWorker: "",
+    prenatalRemarks: "",
     tbTreatmentStartDate: "",
     tbTreatmentPhase: "Intensive",
     tbRegimen: "",
@@ -185,6 +208,7 @@ export default function Patients() {
     allergies: [],
     surgeries: [],
     medications: [],
+    prenatalStatus: "Active",
     prenatalGestationalWeek: "",
     prenatalTrimester: "2nd Trimester",
     prenatalDueDate: "",
@@ -194,6 +218,28 @@ export default function Patients() {
     prenatalNextVisitDate: "",
     prenatalNextVisitTime: "",
     prenatalNextVisitLocation: "",
+    prenatalBabyFullName: "",
+    prenatalBabyDateOfBirth: "",
+    prenatalBabyTimeOfBirth: "",
+    prenatalBabySex: "Male",
+    prenatalBabyPlaceOfBirth: "",
+    prenatalBabyBirthWeight: "",
+    prenatalBabyBirthLength: "",
+    prenatalBabyDeliveryType: "Normal Spontaneous Delivery",
+    prenatalBabyBirthOutcome: "Alive",
+    prenatalBabyComplications: "No",
+    prenatalBabyComplicationsNotes: "",
+    prenatalVitaminK: "Yes",
+    prenatalEyeOintment: "Yes",
+    prenatalBreastfeeding: "Yes",
+    prenatalNewbornScreening: "Pending",
+    prenatalBcgGiven: "No",
+    prenatalBcgDate: "",
+    prenatalHepBGiven: "No",
+    prenatalHepBDate: "",
+    prenatalFirstCheckupDate: "",
+    prenatalAssignedWorker: "",
+    prenatalRemarks: "",
     tbTreatmentStartDate: "",
     tbTreatmentPhase: "Intensive",
     tbRegimen: "",
@@ -284,6 +330,7 @@ export default function Patients() {
     medications: formData.medications
       ,
     prenatalData: {
+      status: formData.prenatalStatus,
       gestationalWeek: prenatalWeek,
       trimester: formData.prenatalTrimester,
       dueDate: formData.prenatalDueDate || null,
@@ -293,6 +340,30 @@ export default function Patients() {
       nextVisitDate: formData.prenatalNextVisitDate || null,
       nextVisitTime: formData.prenatalNextVisitTime.trim(),
       nextVisitLocation: formData.prenatalNextVisitLocation.trim(),
+      deliveryData: formData.prenatalStatus === 'Delivered' ? {
+        babyFullName: formData.prenatalBabyFullName.trim(),
+        babyDateOfBirth: formData.prenatalBabyDateOfBirth || null,
+        babyTimeOfBirth: formData.prenatalBabyTimeOfBirth.trim(),
+        babySex: formData.prenatalBabySex,
+        babyPlaceOfBirth: formData.prenatalBabyPlaceOfBirth,
+        babyBirthWeight: formData.prenatalBabyBirthWeight.trim(),
+        babyBirthLength: formData.prenatalBabyBirthLength.trim(),
+        babyDeliveryType: formData.prenatalBabyDeliveryType,
+        babyBirthOutcome: formData.prenatalBabyBirthOutcome,
+        babyComplications: formData.prenatalBabyComplications,
+        babyComplicationsNotes: formData.prenatalBabyComplicationsNotes.trim(),
+        babyVitaminK: formData.prenatalVitaminK,
+        babyEyeOintment: formData.prenatalEyeOintment,
+        babyBreastfeeding: formData.prenatalBreastfeeding,
+        babyNewbornScreening: formData.prenatalNewbornScreening,
+        babyBcgGiven: formData.prenatalBcgGiven,
+        babyBcgDate: formData.prenatalBcgDate || null,
+        babyHepBGiven: formData.prenatalHepBGiven,
+        babyHepBDate: formData.prenatalHepBDate || null,
+        babyFirstCheckupDate: formData.prenatalFirstCheckupDate || null,
+        babyAssignedWorker: formData.prenatalAssignedWorker.trim(),
+        babyRemarks: formData.prenatalRemarks.trim()
+      } : null,
       visitHistory: prenatalVisitHistory
     },
     tbDotsData: {
@@ -565,6 +636,7 @@ export default function Patients() {
       allergies: Array.isArray(patient.allergies) ? patient.allergies : [],
       surgeries: Array.isArray(patient.surgeries) ? patient.surgeries : [],
       medications: Array.isArray(patient.medications) ? patient.medications : [],
+      prenatalStatus: patient.prenatalData?.status || "Active",
       prenatalGestationalWeek: patient.prenatalData?.gestationalWeek ?? "",
       prenatalTrimester: patient.prenatalData?.trimester || "2nd Trimester",
       prenatalDueDate: patient.prenatalData?.dueDate ? new Date(patient.prenatalData.dueDate).toISOString().split('T')[0] : "",
@@ -574,6 +646,28 @@ export default function Patients() {
       prenatalNextVisitDate: patient.prenatalData?.nextVisitDate ? new Date(patient.prenatalData.nextVisitDate).toISOString().split('T')[0] : "",
       prenatalNextVisitTime: patient.prenatalData?.nextVisitTime || "",
       prenatalNextVisitLocation: patient.prenatalData?.nextVisitLocation || "",
+      prenatalBabyFullName: patient.prenatalData?.deliveryData?.babyFullName || "",
+      prenatalBabyDateOfBirth: patient.prenatalData?.deliveryData?.babyDateOfBirth ? new Date(patient.prenatalData.deliveryData.babyDateOfBirth).toISOString().split('T')[0] : "",
+      prenatalBabyTimeOfBirth: patient.prenatalData?.deliveryData?.babyTimeOfBirth || "",
+      prenatalBabySex: patient.prenatalData?.deliveryData?.babySex || "Male",
+      prenatalBabyPlaceOfBirth: patient.prenatalData?.deliveryData?.babyPlaceOfBirth || "",
+      prenatalBabyBirthWeight: patient.prenatalData?.deliveryData?.babyBirthWeight || "",
+      prenatalBabyBirthLength: patient.prenatalData?.deliveryData?.babyBirthLength || "",
+      prenatalBabyDeliveryType: patient.prenatalData?.deliveryData?.babyDeliveryType || "Normal Spontaneous Delivery",
+      prenatalBabyBirthOutcome: patient.prenatalData?.deliveryData?.babyBirthOutcome || "Alive",
+      prenatalBabyComplications: patient.prenatalData?.deliveryData?.babyComplications || "No",
+      prenatalBabyComplicationsNotes: patient.prenatalData?.deliveryData?.babyComplicationsNotes || "",
+      prenatalVitaminK: patient.prenatalData?.deliveryData?.babyVitaminK || "Yes",
+      prenatalEyeOintment: patient.prenatalData?.deliveryData?.babyEyeOintment || "Yes",
+      prenatalBreastfeeding: patient.prenatalData?.deliveryData?.babyBreastfeeding || "Yes",
+      prenatalNewbornScreening: patient.prenatalData?.deliveryData?.babyNewbornScreening || "Pending",
+      prenatalBcgGiven: patient.prenatalData?.deliveryData?.babyBcgGiven || "No",
+      prenatalBcgDate: patient.prenatalData?.deliveryData?.babyBcgDate ? new Date(patient.prenatalData.deliveryData.babyBcgDate).toISOString().split('T')[0] : "",
+      prenatalHepBGiven: patient.prenatalData?.deliveryData?.babyHepBGiven || "No",
+      prenatalHepBDate: patient.prenatalData?.deliveryData?.babyHepBDate ? new Date(patient.prenatalData.deliveryData.babyHepBDate).toISOString().split('T')[0] : "",
+      prenatalFirstCheckupDate: patient.prenatalData?.deliveryData?.babyFirstCheckupDate ? new Date(patient.prenatalData.deliveryData.babyFirstCheckupDate).toISOString().split('T')[0] : "",
+      prenatalAssignedWorker: patient.prenatalData?.deliveryData?.babyAssignedWorker || "",
+      prenatalRemarks: patient.prenatalData?.deliveryData?.babyRemarks || "",
       tbTreatmentStartDate: patient.tbDotsData?.treatmentStartDate ? new Date(patient.tbDotsData.treatmentStartDate).toISOString().split('T')[0] : "",
       tbTreatmentPhase: patient.tbDotsData?.treatmentPhase || "Intensive",
       tbRegimen: patient.tbDotsData?.regimen || "",
@@ -683,10 +777,19 @@ export default function Patients() {
 
     // Category-specific strict checks
     if (formData.category === "Prenatal") {
-      if (!formData.prenatalGestationalWeek) errors.push({ msg: "Prenatal: Gestational Week required", tab: 2 });
-      if (!formData.prenatalTrimester) errors.push({ msg: "Prenatal: Trimester required", tab: 2 });
-      if (!formData.prenatalDueDate) errors.push({ msg: "Prenatal: Due Date required", tab: 2 });
-      if (!formData.prenatalNextVisitDate) errors.push({ msg: "Prenatal: Next Visit Date required", tab: 2 });
+      if (!formData.prenatalStatus) errors.push({ msg: "Prenatal: Status required", tab: 2 });
+      if (formData.prenatalStatus === "Delivered") {
+        if (!formData.prenatalBabyFullName.trim()) errors.push({ msg: "Prenatal: Baby Full Name required", tab: 2 });
+        if (!formData.prenatalBabyDateOfBirth) errors.push({ msg: "Prenatal: Baby Date of Birth required", tab: 2 });
+        if (!formData.prenatalBabyPlaceOfBirth.trim()) errors.push({ msg: "Prenatal: Baby Place of Birth required", tab: 2 });
+        if (!formData.prenatalBabyBirthWeight.trim()) errors.push({ msg: "Prenatal: Baby Birth Weight required", tab: 2 });
+        if (!formData.prenatalFirstCheckupDate) errors.push({ msg: "Prenatal: Baby First Checkup Date required", tab: 2 });
+      } else {
+        if (!formData.prenatalGestationalWeek) errors.push({ msg: "Prenatal: Gestational Week required", tab: 2 });
+        if (!formData.prenatalTrimester) errors.push({ msg: "Prenatal: Trimester required", tab: 2 });
+        if (!formData.prenatalDueDate) errors.push({ msg: "Prenatal: Due Date required", tab: 2 });
+        if (!formData.prenatalNextVisitDate) errors.push({ msg: "Prenatal: Next Visit Date required", tab: 2 });
+      }
     }
 
     if (formData.category === "TB DOTS") {
@@ -1585,14 +1688,14 @@ export default function Patients() {
 
                     {/* CATEGORY SPECIFIC FIELDS */}
                     {formData.category === 'Prenatal' && (
-                      <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', background: '#F8FAFC', padding: '1.5rem', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
+                      <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', background: '#F8FAFC', padding: '1.5rem', borderRadius: '16px', border: '1px solid #E2E8F0' }}>
                         <div style={{ gridColumn: '1 / -1', fontSize: '0.8rem', fontWeight: 400, color: '#4169E1', marginBottom: '0.5rem' }}>PRENATAL CARE DETAILS</div>
                         <div>
-                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B' }}>GESTATIONAL WEEK <span className="required-mark">*</span></label>
+                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B', display: 'block', marginBottom: '6px' }}>GESTATIONAL WEEK <span className="required-mark">*</span></label>
                           <input type="number" name="prenatalGestationalWeek" value={formData.prenatalGestationalWeek} onChange={handleInputChange} style={{ width: '100%', padding: '0.75rem', borderRadius: '10px', border: '1px solid #E2E8F0', fontWeight: 500 }} />
                         </div>
                         <div>
-                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B' }}>TRIMESTER <span className="required-mark">*</span></label>
+                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B', display: 'block', marginBottom: '6px' }}>TRIMESTER <span className="required-mark">*</span></label>
                           <select name="prenatalTrimester" value={formData.prenatalTrimester} onChange={handleInputChange} style={{ width: '100%', padding: '0.75rem', borderRadius: '10px', border: '1px solid #E2E8F0', fontWeight: 500 }}>
                             <option value="1st Trimester">1st Trimester</option>
                             <option value="2nd Trimester">2nd Trimester</option>
@@ -1600,11 +1703,11 @@ export default function Patients() {
                           </select>
                         </div>
                         <div>
-                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B' }}>DUE DATE (EDC) <span className="required-mark">*</span></label>
+                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B', display: 'block', marginBottom: '6px' }}>DUE DATE (EDC) <span className="required-mark">*</span></label>
                           <input type="date" name="prenatalDueDate" value={formData.prenatalDueDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.75rem', borderRadius: '10px', border: '1px solid #E2E8F0', fontWeight: 500 }} />
                         </div>
                         <div>
-                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B' }}>RISK LEVEL</label>
+                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B', display: 'block', marginBottom: '6px' }}>RISK LEVEL</label>
                           <select name="prenatalRiskLevel" value={formData.prenatalRiskLevel} onChange={handleInputChange} style={{ width: '100%', padding: '0.75rem', borderRadius: '10px', border: '1px solid #E2E8F0', fontWeight: 500 }}>
                             <option value="Low Risk">Low Risk</option>
                             <option value="Moderate Risk">Moderate Risk</option>
@@ -1612,7 +1715,7 @@ export default function Patients() {
                           </select>
                         </div>
                         <div>
-                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B' }}>NEXT VISIT DATE <span className="required-mark">*</span></label>
+                          <label style={{ fontSize: '0.7rem', fontWeight: 400, color: '#64748B', display: 'block', marginBottom: '6px' }}>NEXT VISIT DATE <span className="required-mark">*</span></label>
                           <input type="date" name="prenatalNextVisitDate" value={formData.prenatalNextVisitDate} onChange={handleInputChange} style={{ width: '100%', padding: '0.75rem', borderRadius: '10px', border: '1px solid #E2E8F0', fontWeight: 500 }} />
                         </div>
                       </div>
